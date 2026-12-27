@@ -23,7 +23,11 @@
 #endif
 #define FELUCCA_ID ABYSS_ID                   /* the identity the installer sees (== the package's) */
 #define FELUCCA_USB_MANUFACTURER "ABYSS"
+#ifdef ROCKET_PETRI
+#define FELUCCA_USB_PRODUCT "PETRI FM-1"
+#else
 #define FELUCCA_USB_PRODUCT "ABYSS FM-1"
+#endif
 #define RING_PUBLISH() __asm__ volatile("" ::: "memory")
 #include "fm1_time.h"
 #include "fm1_sys.h"

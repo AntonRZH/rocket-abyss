@@ -384,6 +384,36 @@ static void art_voices(const rect_t *r, uint32_t t, int32_t lvl)
     }
 }
 
+/* ROCKET PETRI, CULTURE: the dish: its rim, the culture's waveform as a living membrane (the wavetable of MOSS and
+ * SPORE, the sound itself for the others), and cells that drift, as many and as quick as GROW, splitting with MUTATE */
+static void art_dish(const rect_t *r, uint32_t t, int32_t lvl)
+{
+    int32_t cx = r->x + r->w / 2, cy = r->y + r->h / 2, rr = (r->w < r->h ? r->w : r->h) * 44 / 100, k, g = scope_gain();
+    int32_t cult = ab.p[P_CULT], grow = ab.p[P_GROW], mut = ab.p[P_MUTATE], px = 0, py = 0, x0 = 0, y0 = 0;
+    const cu_t *c = &cu_st[0][0];
+    uint32_t ncell = 4u + (uint32_t)grow / 9u;
+    gfx_ellipse(cx, cy, rr, rr, 48, 0, C_CYND, VA(12));
+    gfx_ellipse(cx, cy, rr - 3, rr - 3, 48, 0, C_CYND, VA(6));
+    for (k = 0; k <= 64; k++) {                    /* the membrane */
+        int32_t j = k & 63, w = (cult == 1 || cult == 2) && c->kind == cult ? c->tab[j]
+                                : vclamp((scope_at((uint32_t)j * 3u) * g) >> 8, -32767, 32767);
+        int32_t rad = rr * 45 / 100 + ((w * (rr * 30 / 100)) >> 15) * (lvl + 64) / 320;
+        int32_t x = cx + ((cs(j * 16) * rad) >> 15), y = cy + ((sn(j * 16) * rad) >> 15);
+        if (k) vglow(px, py, x, y, k & 1 ? C_MAG : C_VIO, 9); else { x0 = x; y0 = y; }
+        px = x; py = y;
+    }
+    (void)x0; (void)y0;
+    for (k = 0; k < (int32_t)ncell; k++) {         /* the cells */
+        uint32_t h = vh((uint32_t)k * 2654435761u + (uint32_t)cult);
+        int32_t sp = 1 + grow / 20, a = (int32_t)(h & 1023u) + (int32_t)(t * (uint32_t)sp * ((h >> 10) & 3u)) / 8;
+        int32_t d = (int32_t)((h >> 12) % (uint32_t)(rr * 80 / 100)), cr = 2 + (int32_t)((h >> 20) & 3u) + lvl / 90;
+        int32_t x = cx + ((cs(a) * d) >> 15), y = cy + ((sn(a) * d) >> 15);
+        gfx_ellipse(x, y, cr, cr, 10, 0, k & 1 ? C_CYN : C_WHT, VA(10));
+        if (mut > 40 && ((h >> 24) & 3u) == 0u)    /* dividing */
+            gfx_ellipse(x + cr + 1, y, cr - 1, cr - 1, 8, 0, C_CYN, VA(7));
+    }
+}
+
 /* OUTPUT: the sound against itself a moment later, turned 45 degrees: a goniometer, as wide as WIDTH */
 static void art_gonio(const rect_t *r, uint32_t t, int32_t lvl)
 {

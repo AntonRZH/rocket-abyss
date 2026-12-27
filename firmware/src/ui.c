@@ -28,9 +28,18 @@
 /* ROCKET ABYSS: the round is the synth for a set: the oscillators, CROSS, FILTER, ENVELOPE, ARP, PHRASE, DRIVE,
  * DELAY, REVERB, the LFOs, VOICE, MIX, OUTPUT. TEXTURE, DELAY 2, DELAYS, FX CHAIN and TAPE are left out of it (kept,
  * off in the hi-tech sounds; ABYSS's own sounds still reach them through their values) */
-enum { PG_OSC1, PG_OSC2, PG_OSC3, PG_NOISE, PG_CROSS, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE, PG_DRIVE, PG_DLY1,
-       PG_REVERB, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD, PG_VOICE, PG_MIX, PG_OUT, PG_PRESET, PG_MIDI,
+/* ROCKET PETRI: the dish first (CULTURE, CRISIS), the oscillators after it; ROCKET ABYSS: the cultures after NOISE */
+#ifdef ROCKET_PETRI
+enum { PG_CULT, PG_CRISIS, PG_OSC1, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD,
+       PG_DRIVE, PG_DLY1, PG_REVERB, PG_VOICE, PG_MIX, PG_OSC2, PG_OSC3, PG_NOISE, PG_CROSS, PG_OUT, PG_PRESET, PG_MIDI,
+       PG_TEXTURE, PG_DLY2, PG_DLYS, PG_CHAIN, PG_TAPE, PG_COUNT };
+#define SYNTH_NAME "PETRI"
+#else
+enum { PG_OSC1, PG_OSC2, PG_OSC3, PG_NOISE, PG_CULT, PG_CRISIS, PG_CROSS, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE,
+       PG_DRIVE, PG_DLY1, PG_REVERB, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD, PG_VOICE, PG_MIX, PG_OUT, PG_PRESET, PG_MIDI,
        PG_TEXTURE, PG_DLY2, PG_DLYS, PG_CHAIN, PG_TAPE, PG_COUNT };   /* (MIDI: outside the round, EDIT) */
+#define SYNTH_NAME "ABYSS"
+#endif
 #define PG_CYCLE PG_PRESET                /* HOME and SELECT go round the pages before this one */
 typedef struct {
     const char *tag;                      /* the page's name, top right */
@@ -43,6 +52,8 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_OSC2] = {"OSC 2", {P_OSC2, P_WAVE2, P_LVL2, P_DETUNE}, 0},
     [PG_OSC3] = {"OSC 3", {P_OSC3, P_WAVE3, P_LVL3, P_PW}, 0},
     [PG_NOISE] = {"NOISE", {P_NOISE, P_NTYPE, P_CHAOS, -1}, 0},
+    [PG_CULT] = {"CULTURE", {P_CULT, P_GROW, P_FORM, P_MUTATE}, 0},
+    [PG_CRISIS] = {"CRISIS", {P_CULT2, P_CROSS, P_GROW, P_FORM}, 0},
     [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXMOT, P_TXTONE, P_TXLVL}, 0},
     [PG_CROSS] = {"CROSS", {P_FM, P_XMOD, P_RING, P_SYNC}, 0},
     [PG_FILTER] = {"FILTER", {P_CUTOFF, P_RES, P_ENVF, P_FTYPE}, 0},
@@ -626,7 +637,7 @@ static void led_set(uint32_t id, uint32_t m)
 static void ui_leds(void)
 {
     static const uint8_t PAGE_BTN[PG_COUNT] = {
-        [PG_OSC1] = BT_HOME, [PG_OSC2] = BT_HOME, [PG_OSC3] = BT_HOME, [PG_NOISE] = BT_HOME, [PG_TEXTURE] = BT_HOME,
+        [PG_CULT] = BT_HOME, [PG_CRISIS] = BT_HOME, [PG_OSC1] = BT_HOME, [PG_OSC2] = BT_HOME, [PG_OSC3] = BT_HOME, [PG_NOISE] = BT_HOME, [PG_TEXTURE] = BT_HOME,
         [PG_CROSS] = BT_HOME, [PG_FILTER] = BT_EDIT, [PG_ENV] = BT_ENV, [PG_DRIVE] = BT_FX, [PG_DLY1] = BT_FX,
         [PG_DLY2] = BT_FX, [PG_DLYS] = BT_FX, [PG_REVERB] = BT_FX, [PG_CHAIN] = BT_FX, [PG_TAPE] = BT_FX,
         [PG_LFO1] = BT_LFO, [PG_LFO2] = BT_LFO, [PG_RAND] = BT_LFO, [PG_ENVMOD] = BT_LFO, [PG_VOICE] = BT_HOME,
@@ -764,6 +775,7 @@ static void value_text(int32_t pi, char *num, char *unit, uint32_t brief)
     case FMT_DMODE: put_s(num, AB_DMODE_NAME[v]); break;
     case FMT_TXTYPE: put_s(num, brief ? AB_TX_BRIEF[v] : AB_TX_NAME[v]); break;
     case FMT_ARPMODE: put_s(num, AB_ARP_NAME[v]); break;
+    case FMT_CULT: put_s(num, brief ? AB_CULT_BRIEF[v] : AB_CULT_NAME[v]); break;
     case FMT_ARPRATE: put_s(num, AB_RATE_NAME[v]); break;
     case FMT_BARS:                                 /* the phrase's length, and what it is doing */
         put_u(num, 1u << v);
@@ -845,7 +857,7 @@ static void draw_lines(int32_t x, int32_t y, const char *s, const ab_font_t *f, 
 static void draw_head(void)
 {
     const char *tag = PAGES[ui.page].tag;
-    int32_t x = gfx_text(10, 4, &F_TITLE, "ABYSS", C_INK), tx;
+    int32_t x = gfx_text(10, 4, &F_TITLE, SYNTH_NAME, C_INK), tx;
     gfx_fill(x + 3, 13, 7, 7, ab.drone ? C_CYN : C_MAG);
     tx = 232 - gfx_text_w(&F_LABEL, tag);
     gfx_text(tx, 10, &F_LABEL, tag, C_CYN);
@@ -876,7 +888,7 @@ static int is_enum(uint32_t fmt)
 {
     return fmt == FMT_WAVE || fmt == FMT_NOISE || fmt == FMT_SYNC || fmt == FMT_LWAVE || fmt == FMT_DEST ||
            fmt == FMT_FTYPE || fmt == FMT_DTYPE || fmt == FMT_DMODE || fmt == FMT_ONOFF || fmt == FMT_VOICES ||
-           fmt == FMT_ORDER || fmt == FMT_MIDICH || fmt == FMT_TXTYPE;
+           fmt == FMT_ORDER || fmt == FMT_MIDICH || fmt == FMT_TXTYPE || fmt == FMT_CULT;
 }
 
 /* a value's bar: cyan over a dark track (from the middle for +- values), or one pip lit of a choice's */
@@ -930,6 +942,7 @@ static void art_page(uint32_t pg, const rect_t *r, uint32_t t, int32_t lvl)
     case PG_OSC2: art_mount(r, t, lvl, ab.p[P_WAVE2]); break;
     case PG_OSC3: art_mount(r, t, lvl, ab.p[P_WAVE3]); break;
     case PG_NOISE: art_sphere(r, t, lvl, (uint32_t)ab.p[P_NTYPE], ab.p[P_NOISE]); break;
+    case PG_CULT: case PG_CRISIS: art_dish(r, t, lvl); break;
     case PG_TEXTURE: art_texture(r, t, lvl); break;
     case PG_CROSS: art_liss(r, t, lvl); break;
     case PG_FILTER: art_filter(r, t, lvl); break;
