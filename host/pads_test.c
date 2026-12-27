@@ -104,9 +104,26 @@ int main(int argc, char **argv)
     pd[14].mode = M_LOOP; pd[14].rev = 1; pd[14].start = 100; pd[14].end = 600;
     wav_open(dir, "keys"); pad_on(14, 0, 100); pad_on(14, 4, 100); pad_on(14, 7, 100); run(1.0); pad_off(14); run(1.0);
     check("keys chord, loop rev", 500); wav_close();
+    /* LEAD: the drums singing an arp (UP over a minor 7th, 1/16), then a held chord (DRONE) */
+    pd_st.playing = 1; pd_st.tick = 0; sg.bpm = 140; sg.scale = 2; sg.root = 12 + 9;   /* A minor */
+    sg.lmode = L_UP; sg.lchord = 1; sg.lrate = 2; sg.lring = 85; sg.lmix = 80; sg.ltone = 60; sg.lgate = 70; sg.loct = 2;
+    wav_open(dir, "lead_arp"); run(4.0); check("LEAD arp on the drums", 1500); wav_close();
+    sg.lmode = L_DRONE;
+    wav_open(dir, "lead_drone"); run(3.0); check("LEAD drone", 1500); wav_close();
+    sg.lmode = L_OFF;
+    /* the same kit as 8-bit mu-law at 24 kHz (the FM-1's clean form) */
+    {
+        static uint8_t ul[16][24000];
+        for (k = 0; k < 16; k++) {
+            uint32_t n = kit_make(k, pcm, sizeof pcm / 2), j;     /* (16 kHz sounds, stored at 16 kHz in mu-law) */
+            for (j = 0; j < n && j < 24000; j++) ul[k][j] = ulaw_enc(pcm[j]);
+            sm_src[k] = ul[k]; sm_len[k] = n; sm_rate[k] = 16000; sm_fmt[k] = SF_ULAW;
+        }
+        wav_open(dir, "pattern_ulaw"); run(3.0); check("pattern, mu-law kit", 2000); wav_close();
+    }
     {                                               /* the average cost: the pattern with every effect on */
         int32_t buf[2 * AB_BLOCK]; long b; clock_t t0;
-        sg.fxon = 0xFFFF; pd_st.playing = 1;
+        sg.fxon = 0xFFFF; pd_st.playing = 1; sg.lmode = L_UP;
         t0 = clock();
         for (b = 0; b < 20000; b++) dsp_render(buf, AB_BLOCK);
         printf("average block, all effects, pattern: %.2f us\n", (double)(clock() - t0) / CLOCKS_PER_SEC * 1e6 / 20000);
