@@ -6,11 +6,20 @@
 
 typedef struct { int32_t x, y, w, h; } rect_t;
 
-#define C_MAG RGB(0xFF, 0x2B, 0xD6)       /* magenta */
-#define C_MAGD RGB(0x5A, 0x10, 0x52)
-#define C_CYN RGB(0x22, 0xE8, 0xF2)       /* cyan */
-#define C_CYND RGB(0x0A, 0x4A, 0x55)
-#define C_VIO RGB(0x9B, 0x5C, 0xFF)       /* violet: depth */
+/* ROCKET: the Ukrainian colours in the old names. ABYSS: blue and yellow; PETRI: red, white and black */
+#ifdef ROCKET_PETRI
+#define C_MAG RGB(0xE8, 0x1E, 0x2A)       /* red */
+#define C_MAGD RGB(0x4A, 0x06, 0x0A)
+#define C_CYN RGB(0xF2, 0xEE, 0xE6)       /* white (linen) */
+#define C_CYND RGB(0x3A, 0x36, 0x36)
+#define C_VIO RGB(0x9A, 0x10, 0x18)       /* deep red */
+#else
+#define C_MAG RGB(0xFF, 0xD0, 0x00)       /* yellow */
+#define C_MAGD RGB(0x4A, 0x3A, 0x00)
+#define C_CYN RGB(0x2E, 0x8B, 0xFF)       /* blue */
+#define C_CYND RGB(0x0A, 0x24, 0x58)
+#define C_VIO RGB(0x1E, 0x4F, 0xD8)       /* deep blue */
+#endif
 #define C_WHT RGB(0xF2, 0xF0, 0xF8)
 
 static uint32_t vis_a = 16;
@@ -902,38 +911,44 @@ static void scene_draw(uint32_t entry, const rect_t *r, uint32_t t, int32_t lvl)
 
 /* ---------------------------------------------------------------- the intro --- */
 /* a V of magenta spikes rising out of the dark, A B Y S S assembling in glitches, the subtitle; any button skips */
+/* the start: an embroidered ornament stitched cell by cell (no name): an eight-pointed star in the middle, bands of
+ * rhombs above and below, in the build's two colours and white; the build's tag small at the foot */
+static uint32_t orn_cell(int32_t x, int32_t y)       /* 40 x 40 cells: 0 none, 1 first colour, 2 second, 3 white */
+{
+    int32_t dx = x - 20, dy = y - 20, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, m;
+    if (y < 5 || y > 34) {                           /* the bands: rhombs on a line, little crosses between */
+        int32_t by = y < 5 ? 2 : 37, px = ((x % 8) + 8) % 8 - 4, py = y - by, ap = px < 0 ? -px : px, aq = py < 0 ? -py : py;
+        if (y == 0 || y == 39) return 1;
+        if (ap + aq <= 2) return ap + aq == 2 ? 2 : (ap + aq == 0 ? 3 : 1);
+        return 0;
+    }
+    {                                                /* the star: four rhombs on the axes, four on the diagonals */
+        int32_t u1 = ax * 1000, v1 = ay * 1000, u2 = (dx + dy < 0 ? -(dx + dy) : dx + dy) * 707, v2 = (dx - dy < 0 ? -(dx - dy) : dx - dy) * 707;
+#define PETAL(u, v) ((u) <= 13000 && (v) * 5 <= (13000 - (u)) * 2)
+        if (PETAL(u1, v1) || PETAL(v1, u1) || PETAL(u2, v2) || PETAL(v2, u2)) {
+            m = ax + ay;
+            if (m <= 1) return 3;
+            if ((ax > ay ? ax : ay) <= 4 && m <= 5) return 2;
+            return 1;
+        }
+#undef PETAL
+    }
+    if ((ax == 16 || ay == 16) && ax <= 16 && ay <= 16 && ((ax + ay) & 1)) return 2;   /* the frame of stitches */
+    if (ax >= 11 && ay >= 11 && ax <= 14 && ay <= 14 && (ax - 11) + (ay - 11) <= 2) return 3;   /* corner rhombs */
+    return 0;
+}
 static void vis_intro(uint32_t tm, const char *build)
 {
-    static const char *const L[5] = {"A", "B", "Y", "S", "S"};
-    rect_t r = {0, 0, 240, 240};
-    int32_t x, k, rise = (int32_t)(tm > 1400u ? 1400u : tm);
+    static const uint16_t COL[4] = {0, C_MAG, C_CYN, C_WHT};
+    int32_t x, y, done = (int32_t)(tm * 1600u / 1500u);   /* (1.5 s to stitch the 1600 cells, from the middle out) */
     gfx_fill(0, 0, 240, 240, 0);
-    vis_a = 16;
-    for (x = 4; x < 236; x += 2) {                     /* the V: spikes along two slopes into the middle */
-        int32_t d = x < 120 ? 120 - x : x - 120, yb = 200 - (120 - d) * 2 / 3;
-        uint32_t h = vh((uint32_t)x * 131u + tm / 60u);
-        int32_t l = (int32_t)(h % 40u + 6u) * rise / 1400 * (130 - d) / 120;
-        vline(x, yb - l, x, yb + l / 3, (h >> 30) ? C_MAG : C_VIO, 9 + (h >> 29));
-    }
-    sc_horizon(&(rect_t){0, 150, 240, 90}, tm, 40, C_MAGD, C_CYND, 0);
-    for (k = 0; k < 5; k++) {                          /* the letters, one by one */
-        uint32_t at = 500u + (uint32_t)k * 160u;
-        if (tm >= at) {
-            int32_t lx = 24 + k * 42;
-            gfx_text(lx + 2, 52, &F_BIG, L[k], C_MAG);
-            gfx_text(lx, 50, &F_BIG, L[k], C_WHT);
-            if (tm - at < 120u)
-                gfx_slice(50 + (int32_t)(vh(tm) % 40u), 6, (int32_t)(vh(tm + 1u) % 13u) - 6);
+    for (y = 0; y < 40; y++)
+        for (x = 0; x < 40; x++) {
+            uint32_t c = orn_cell(x, y);
+            int32_t d = (x - 20) * (x - 20) + (y - 20) * (y - 20);
+            if (!c || d * 4 > done * 5) continue;
+            gfx_fill(x * 6 + 1, y * 6 + 1, 4, 4, COL[c]);   /* a stitch: a cross of two strokes would be finer; a square reads */
+            if (c != 3) { gfx_fill(x * 6, y * 6 + 2, 6, 1, COL[c]); gfx_fill(x * 6 + 2, y * 6, 1, 6, COL[c]); }
         }
-    }
-    if (tm > 1400u) {
-        gfx_text(16, 196, &F_LABEL, "EXPERIMENTAL", C_WHT);
-        gfx_text(16, 212, &F_LABEL, "NOISE SYNTH", C_WHT);
-        gfx_text(224 - gfx_text_w(&F_LABEL, "FM-1"), 212, &F_LABEL, "FM-1", C_CYN);
-        gfx_text(224 - gfx_text_w(&F_LABEL, build), 20, &F_LABEL, build, RGB(0x50, 0x4C, 0x60));
-    }
-    vis_frame(&(rect_t){6, 6, 228, 228}, 13);
-    vis_blocks(10, 12, 7u, tm);
-    vis_plus(120, 120, C_WHT, 6);
-    (void)r;
+    gfx_text((240 - gfx_text_w(&F_LABEL, build)) / 2, 226, &F_LABEL, build, RGB(0x40, 0x40, 0x48));
 }

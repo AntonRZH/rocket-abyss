@@ -18,7 +18,11 @@
 #define C_INK RGB(0xF2, 0xF0, 0xF8)
 #define C_DIM RGB(0x7C, 0x78, 0x90)
 #define C_RULE RGB(0x2A, 0x28, 0x38)
-#define C_ACC RGB(0xFF, 0x2B, 0xD6)       /* magenta: the accent */
+#ifdef ROCKET_PETRI                       /* ROCKET: the Ukrainian colours. PETRI: red, white and black (the embroidery) */
+#define C_ACC RGB(0xE8, 0x1E, 0x2A)
+#else                                     /* ABYSS: blue and yellow */
+#define C_ACC RGB(0xFF, 0xD0, 0x00)
+#endif
 
 #define MX 14                             /* side margin */
 
@@ -34,11 +38,13 @@ enum { PG_CULT, PG_CRISIS, PG_OSC1, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE, PG_LFO
        PG_DRIVE, PG_DLY1, PG_REVERB, PG_VOICE, PG_MIX, PG_OSC2, PG_OSC3, PG_NOISE, PG_CROSS, PG_OUT, PG_PRESET, PG_MIDI,
        PG_TEXTURE, PG_DLY2, PG_DLYS, PG_CHAIN, PG_TAPE, PG_COUNT };
 #define SYNTH_NAME "PETRI"
+#define PN(petri, abyss) petri            /* (the pages a lab's: the effects are chemistry, the LFOs radiation) */
 #else
 enum { PG_OSC1, PG_OSC2, PG_OSC3, PG_NOISE, PG_CULT, PG_CRISIS, PG_CROSS, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE,
        PG_DRIVE, PG_DLY1, PG_REVERB, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD, PG_VOICE, PG_MIX, PG_OUT, PG_PRESET, PG_MIDI,
        PG_TEXTURE, PG_DLY2, PG_DLYS, PG_CHAIN, PG_TAPE, PG_COUNT };   /* (MIDI: outside the round, EDIT) */
 #define SYNTH_NAME "ABYSS"
+#define PN(petri, abyss) abyss
 #endif
 #define PG_CYCLE PG_PRESET                /* HOME and SELECT go round the pages before this one */
 typedef struct {
@@ -51,26 +57,26 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_OSC1] = {"OSC 1", {P_OSC1, P_WAVE1, P_LVL1, P_SUB}, 0},
     [PG_OSC2] = {"OSC 2", {P_OSC2, P_WAVE2, P_LVL2, P_DETUNE}, 0},
     [PG_OSC3] = {"OSC 3", {P_OSC3, P_WAVE3, P_LVL3, P_PW}, 0},
-    [PG_NOISE] = {"NOISE", {P_NOISE, P_NTYPE, P_CHAOS, -1}, 0},
+    [PG_NOISE] = {PN("CONTAGION", "NOISE"), {P_NOISE, P_NTYPE, P_CHAOS, -1}, 0},
     [PG_CULT] = {"CULTURE", {P_CULT, P_GROW, P_FORM, P_MUTATE}, 0},
     [PG_CRISIS] = {"CRISIS", {P_CULT2, P_CROSS, P_GROW, P_FORM}, 0},
     [PG_TEXTURE] = {"TEXTURE", {P_TXTYPE, P_TXMOT, P_TXTONE, P_TXLVL}, 0},
     [PG_CROSS] = {"CROSS", {P_FM, P_XMOD, P_RING, P_SYNC}, 0},
-    [PG_FILTER] = {"FILTER", {P_CUTOFF, P_RES, P_ENVF, P_FTYPE}, 0},
+    [PG_FILTER] = {PN("MEMBRANE", "FILTER"), {P_CUTOFF, P_RES, P_ENVF, P_FTYPE}, 0},
     [PG_ENV] = {"ENVELOPE", {P_ATK, P_DEC, P_SUS, P_REL}, 0},
-    [PG_DRIVE] = {"DRIVE", {P_DTYPE, P_DRIVE, P_DTONE, P_DMIX}, 0},
-    [PG_DLY1] = {"DELAY", {P_T1, P_FB1, P_WET, P_MOD1}, 0},
+    [PG_DRIVE] = {PN("ACID", "DRIVE"), {P_DTYPE, P_DRIVE, P_DTONE, P_DMIX}, 0},
+    [PG_DLY1] = {PN("SPORES", "DELAY"), {P_T1, P_FB1, P_WET, P_MOD1}, 0},
     [PG_ARP] = {"ARP", {P_ARPMODE, P_ARPRATE, P_ARPOCT, P_ARPGATE}, 0},
     [PG_PHRASE] = {"PHRASE", {P_PHLEN, P_LATCH, P_SWING, P_TEMPO}, 0},
     [PG_DLY2] = {"DELAY 2", {P_T2, P_FB2, P_MOD2, P_PAN2}, 0},
     [PG_DLYS] = {"DELAYS", {P_WET, P_XFB, P_DLTONE, P_DMODE}, 0},
-    [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0},
+    [PG_REVERB] = {PN("AGAR", "REVERB"), {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0},
     [PG_CHAIN] = {"FX CHAIN", {P_FXORDER, P_RSHIM, -1, -1}, 0},
     [PG_TAPE] = {"TAPE", {P_TSAT, P_TWOB, P_TTONE, P_TDMG}, 0},
-    [PG_LFO1] = {"LFO 1", {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0},
-    [PG_LFO2] = {"LFO 2", {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0},
-    [PG_RAND] = {"RANDOM", {P_RRATE, P_RDEPTH, P_RSMOOTH, P_RDEST}, 0},
-    [PG_ENVMOD] = {"ENV MOD", {P_EDEST, P_EAMT, P_VELS, -1}, 0},
+    [PG_LFO1] = {PN("RADIATION", "LFO 1"), {P_L1RATE, P_L1DEPTH, P_L1WAVE, P_L1DEST}, 0},
+    [PG_LFO2] = {PN("UV LIGHT", "LFO 2"), {P_L2RATE, P_L2DEPTH, P_L2WAVE, P_L2DEST}, 0},
+    [PG_RAND] = {PN("MUTAGEN", "RANDOM"), {P_RRATE, P_RDEPTH, P_RSMOOTH, P_RDEST}, 0},
+    [PG_ENVMOD] = {PN("ENZYME", "ENV MOD"), {P_EDEST, P_EAMT, P_VELS, -1}, 0},
     [PG_VOICE] = {"VOICE", {P_VOICES, P_VSPREAD, P_GLIDE, -1}, 0},
     [PG_MIX] = {"MIX", {P_OSCLVL, P_NOISE, P_SUB, -1}, 0},
     [PG_OUT] = {"OUTPUT", {P_WIDTH, -1, -1, -1}, 0},
@@ -337,7 +343,7 @@ static void cc_send(int32_t pi)                    /* CC OUT: the value as 0..12
 static void param_step(int32_t pi, int32_t d)
 {
     const ab_param_t *p = &AB_P[pi];
-    int32_t v = ab.p[pi] + d;
+    int32_t v = ab.p[pi] + d, old_arp = ab.p[P_ARPMODE];
     ab.p[pi] = (int16_t)(v < p->min ? p->min : v > p->max ? p->max : v);
     if (pi == P_T1 || pi == P_FB1 || pi == P_MOD1) {   /* ROCKET: DELAY is one stereo delay: line 2 follows line 1 */
         ab.p[pi == P_T1 ? P_T2 : pi == P_FB1 ? P_FB2 : P_MOD2] = ab.p[pi];
@@ -346,7 +352,8 @@ static void param_step(int32_t pi, int32_t d)
         if (ab.p[P_PAN1] > -40) ab.p[P_PAN1] = -70;
         if (ab.p[P_PAN2] < 40) ab.p[P_PAN2] = 70;
     }
-    if (pi == P_ARPMODE && !ab.p[P_ARPMODE]) arp_stop();   /* (ROCKET: the arp off: its note let go) */
+    if (pi == P_ARPMODE && (!ab.p[P_ARPMODE]) != (!old_arp))   /* (ROCKET: the arp on / off: the keys held follow) */
+        arp_switch(ab.p[P_ARPMODE] != 0);
     ui.touched_ms = fm1_ms;
     if (ab_is_setting((uint32_t)pi))
         set_mark();                                /* (MIDI CH, BEND: kept over a power-off) */
@@ -375,8 +382,8 @@ static void button(uint32_t b)
         break;
     case BT_ARP: page_go(ui.page == PG_ARP ? PG_PHRASE : PG_ARP); break;   /* ROCKET: ARP -> PHRASE */
     case BT_SEQ:                                   /* ROCKET: the arp on and off (its last mode kept) */
-        if (ab.p[P_ARPMODE]) { sq.last_mode = (uint8_t)ab.p[P_ARPMODE]; ab.p[P_ARPMODE] = 0; arp_stop(); }
-        else ab.p[P_ARPMODE] = sq.last_mode ? sq.last_mode : 1;
+        if (ab.p[P_ARPMODE]) { sq.last_mode = (uint8_t)ab.p[P_ARPMODE]; ab.p[P_ARPMODE] = 0; arp_switch(0); }
+        else { ab.p[P_ARPMODE] = sq.last_mode ? sq.last_mode : 1; arp_switch(1); }
         ui.focus[ui.page] = (int8_t)P_ARPMODE;
         ui.edit_ms = fm1_ms + 1200u;
         break;
@@ -529,7 +536,14 @@ static void midi_poll(void)
     }
 }
 
+static void ui_poll_(void);
 static void ui_poll(void)                      /* keys, buttons, knobs, MIDI: often, also while the screen sends */
+{
+    sq_lock = 1;                                   /* (ROCKET: the arp's audio ticks wait while the notes change here) */
+    ui_poll_();
+    sq_lock = 0;
+}
+static void ui_poll_(void)
 {
     uint32_t i, keys = fm1_in.notes, d = keys ^ ui.keys, rel = 0, pressed;
     for (i = 0; d && i < 27u; i++)
@@ -829,6 +843,9 @@ static void value_text(int32_t pi, char *num, char *unit, uint32_t brief)
  *   PRESETS (the page, or the knob turned): the sound's own living scene, its name, SAVE TO.
  * A knob turned glitches the body for a moment. */
 #include "vis.c"
+#ifdef ROCKET_PETRI
+#include "petri_vis.c"                           /* ROCKET PETRI: the laboratory */
+#endif
 
 #define Y_HEAD 32
 enum { V_PAGE, V_FOCUS, V_PRESET };
@@ -942,13 +959,28 @@ static void art_page(uint32_t pg, const rect_t *r, uint32_t t, int32_t lvl)
     case PG_OSC2: art_mount(r, t, lvl, ab.p[P_WAVE2]); break;
     case PG_OSC3: art_mount(r, t, lvl, ab.p[P_WAVE3]); break;
     case PG_NOISE: art_sphere(r, t, lvl, (uint32_t)ab.p[P_NTYPE], ab.p[P_NOISE]); break;
+#ifdef ROCKET_PETRI
+    case PG_CULT: case PG_CRISIS: art_colony(r, t, lvl); break;
+    case PG_ARP: case PG_PHRASE: case PG_VOICE: art_lab(r, t, lvl); break;
+    case PG_DRIVE: art_acid(r, t, lvl); break;
+    case PG_DLY1: art_spores(r, t, lvl); break;
+    case PG_REVERB: art_agar(r, t, lvl); break;
+    case PG_LFO1: art_radiation(r, t, lvl, (uint32_t)ab.p[P_L1WAVE], st.lfo_ph[0], ab.p[P_L1DEPTH], (uint32_t)st.lfo_hold[0]); break;
+    case PG_LFO2: art_radiation(r, t, lvl, (uint32_t)ab.p[P_L2WAVE], st.lfo_ph[1], ab.p[P_L2DEPTH], (uint32_t)st.lfo_hold[1]); break;
+    case PG_RAND: art_radiation(r, t, lvl, LW_RAND, st.rnd_ph, ab.p[P_RDEPTH], (uint32_t)st.rnd_tgt); break;
+#else
     case PG_CULT: case PG_CRISIS: art_dish(r, t, lvl); break;
+#endif
     case PG_TEXTURE: art_texture(r, t, lvl); break;
     case PG_CROSS: art_liss(r, t, lvl); break;
     case PG_FILTER: art_filter(r, t, lvl); break;
     case PG_ENV: case PG_ENVMOD: art_env(r, t, lvl); break;
+#ifndef ROCKET_PETRI
     case PG_DRIVE: art_drive(r, t, lvl); break;
+#endif
+#ifndef ROCKET_PETRI
     case PG_DLY1: art_tunnel(r, t, lvl, ab.p[P_T1], ab.p[P_FB1], ab.p[P_PAN1], C_MAG); break;
+#endif
     case PG_DLY2: art_tunnel(r, t, lvl, ab.p[P_T2], ab.p[P_FB2], ab.p[P_PAN2], C_CYN); break;
     case PG_DLYS: {
         rect_t a = {r->x, r->y, r->w / 2, r->h}, b = {r->x + r->w / 2, r->y, r->w - r->w / 2, r->h};
@@ -956,13 +988,23 @@ static void art_page(uint32_t pg, const rect_t *r, uint32_t t, int32_t lvl)
         art_tunnel(&b, t, lvl, ab.p[P_T2], ab.p[P_FB2], 0, C_CYN);
         break;
     }
+#ifndef ROCKET_PETRI
     case PG_REVERB: art_rings(r, t, lvl, ab.p[P_RSIZE], ab.p[P_RSHIM], C_CYN, C_MAG); break;
+#endif
     case PG_CHAIN: art_chain(r, t); break;
     case PG_TAPE: art_tape(r, t, lvl); break;
+#ifndef ROCKET_PETRI
     case PG_LFO1: art_ribbons(r, t, (uint32_t)ab.p[P_L1WAVE], st.lfo_ph[0], ab.p[P_L1DEPTH], (uint32_t)st.lfo_hold[0]); break;
+#endif
+#ifndef ROCKET_PETRI
     case PG_LFO2: art_ribbons(r, t, (uint32_t)ab.p[P_L2WAVE], st.lfo_ph[1], ab.p[P_L2DEPTH], (uint32_t)st.lfo_hold[1]); break;
+#endif
+#ifndef ROCKET_PETRI
     case PG_RAND: art_ribbons(r, t, LW_RAND, st.rnd_ph, ab.p[P_RDEPTH], (uint32_t)st.rnd_tgt); break;
+#endif
+#ifndef ROCKET_PETRI
     case PG_VOICE: art_voices(r, t, lvl); break;
+#endif
     case PG_MIX: art_mix(r, t, lvl); break;
     case PG_OUT: art_gonio(r, t, lvl); break;
     case PG_MIDI: art_midi(r, t, ui.midi_act); break;

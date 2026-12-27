@@ -99,6 +99,9 @@ void fm1_alnk0_irq(void)
         uac_render_start();                    /* USB audio: is a computer reading? */
         for (b = 0; b < HALF_FRAMES; b += AB_BLOCK) {
             int32_t *q = o + 2u * b;
+#ifndef ROCKET_PADS
+            sq_isr(AB_BLOCK);                  /* ROCKET: the arp's and the phrase's steps, on the samples */
+#endif
             dsp_render(q, AB_BLOCK);
             for (i = 0; i < 2u * AB_BLOCK; i++)
                 q[i] *= 1 << OUT_SHIFT;

@@ -152,6 +152,21 @@ static void arp_key(uint32_t n, uint32_t down)
     if (!sq.nheld)
         arp_stop();
 }
+/* the arp turned on or off with keys held: on, they become its chord; off, they sound as keys again */
+static void arp_switch(uint32_t on)
+{
+    uint32_t i;
+    if (on) {
+        if (nvoices() > 1u) poly_all_off(); else ab.gate = 0;
+        sq.nheld = 0; sq.keys_down = 0;
+        for (i = 0; i < ui.nstack; i++) arp_key(ui.stack[i], 1);
+    } else {
+        arp_stop();
+        sq.nheld = 0; sq.keys_down = 0;
+        if (nvoices() > 1u) { for (i = 0; i < ui.nstack; i++) poly_on(ui.stack[i]); }
+        else if (ui.nstack) voice_update(1);
+    }
+}
 static uint32_t arp_next(void)                     /* the next note of the order (the octaves included) */
 {
     uint8_t s[16];
@@ -212,15 +227,21 @@ static void sq_tick(void)
     ph_tick();
     sq.tk++;
 }
-static void sq_time(void)                          /* (ui_poll) TEMPO's ticks, when no MIDI clock is coming in */
+/* TEMPO's ticks come from the audio: counted in samples as each block is made, so a step falls within a block
+ * (0.7 ms) of its time however long the screen takes to draw (the ticks once came from the main loop, which the
+ * pictures hold up for tens of milliseconds: the steps came in bursts and the groove wobbled). The UI holds them
+ * back (sq_lock) while it changes the notes itself; they come a block later. A MIDI clock coming in: its ticks. */
+static volatile uint8_t sq_lock;
+static volatile uint32_t sq_pend;
+static uint32_t sq_iacc;
+static void sq_isr(uint32_t n)                     /* (the audio, before each block) */
 {
-    uint32_t now = fm1_ms, dt = now - sq.last_ms, bpm = (uint32_t)(ab.p[P_TEMPO] < 40 ? 40 : ab.p[P_TEMPO]);
-    sq.last_ms = now;
-    if (ui.ck_n || dt > 200u)                      /* (the clock's own; or a long stall: not a burst of ticks) */
-        return;
-    sq.acc += dt * bpm * 24u;
-    while (sq.acc >= 60000u) {
-        sq.acc -= 60000u;
-        sq_tick();
-    }
+    uint32_t bpm = (uint32_t)(ab.p[P_TEMPO] < 40 ? 40 : ab.p[P_TEMPO]);
+    if (ui.ck_n) { sq_iacc = 0; return; }
+    sq_iacc += n * bpm * 24u;
+    while (sq_iacc >= 60u * AB_FS) { sq_iacc -= 60u * AB_FS; sq_pend++; }
+    if (sq_pend > 8u) sq_pend = 8u;                /* (held back long: not a burst) */
+    if (!sq_lock)
+        while (sq_pend) { sq_pend--; sq_tick(); }
 }
+static void sq_time(void) {}
