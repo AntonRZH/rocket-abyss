@@ -133,7 +133,7 @@ def ld_regions():
     return regs
 
 
-VERSION = "1.4"                                     # the release; the splash shows it with the commit
+VERSION = os.environ.get("ROCKET_VERSION", "1.4")   # the release; the splash shows it with the commit (ROCKET: from CI)
 
 
 def build_tag():
