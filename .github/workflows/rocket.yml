@@ -67,7 +67,8 @@ jobs:
         with:
           tag_name: build-${{ github.run_number }}
           name: ROCKET ABYSS / PETRI / PADS 1.${{ github.run_number }}
-          body: ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. ROCKET PETRI — the same synth with living sound sources first, ten cultures (moss, spore, indigo, bloom, petal, physarum, phage, mycelium, diatom, lux) and CRISIS, two crossed, after FEETAUDIO's Petri idea. ROCKET PADS — a pocket sampler: 64 pads in 4 banks, 16 patterns, 16 mix effects, keys in 9 scales, resampling; its sounds come from FM1 Pocket's PADS tab. Install with FM1 Pocket or fm1.efc.com.ua.
+          body: >-
+            ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. ROCKET PETRI — the same synth with living sound sources first, ten cultures (moss, spore, indigo, bloom, petal, physarum, phage, mycelium, diatom, lux) and CRISIS, two crossed, after FEETAUDIO's Petri idea. ROCKET PADS — a pocket sampler with 64 pads in 4 banks, 16 patterns, 16 mix effects, keys in 9 scales, resampling; its sounds come from FM1 Pocket's PADS tab. Install with FM1 Pocket or fm1.efc.com.ua.
           files: |
             build/rocket-abyss*.fwsc
             build/rocket-petri*.fwsc
