@@ -13,16 +13,16 @@
 
 #include "gfx.c"
 
-#define C_BG RGB(0x0E, 0x0D, 0x16)
-#define C_INK RGB(0xF2, 0xF0, 0xF8)
-#define C_DIM RGB(0x8A, 0x86, 0xA0)
-#define C_RULE RGB(0x2A, 0x28, 0x38)
-#define C_ACC RGB(0xFF, 0xB0, 0x20)       /* amber: the accent */
-#define C_CYN RGB(0x22, 0xE8, 0xF2)
-#define C_RED RGB(0xFF, 0x30, 0x40)
-#define C_CELL RGB(0x2A, 0x3A, 0x5A)
-#define C_EMPTY RGB(0x16, 0x16, 0x22)
-#define C_FXON RGB(0x9B, 0x5C, 0xFF)
+#define C_BG RGB(0x08, 0x10, 0x26)        /* ROCKET: night blue, yellow, white; red for recording */
+#define C_INK RGB(0xF2, 0xF0, 0xE8)
+#define C_DIM RGB(0x86, 0x92, 0xB4)
+#define C_RULE RGB(0x22, 0x30, 0x58)
+#define C_ACC RGB(0xFF, 0xD0, 0x00)       /* yellow: the accent */
+#define C_CYN RGB(0x2E, 0x8B, 0xFF)       /* blue */
+#define C_RED RGB(0xE8, 0x20, 0x2A)
+#define C_CELL RGB(0x1A, 0x3C, 0x8A)
+#define C_EMPTY RGB(0x10, 0x1A, 0x38)
+#define C_FXON RGB(0xFF, 0xD0, 0x00)
 #define MX 14
 
 enum { BT_OCTDN = 0, BT_OCTUP = 1, BT_FX = 2, BT_SCL = 3, BT_ENV = 4, BT_LFO = 5, BT_EDIT = 6, BT_GLO = 7,
@@ -31,15 +31,11 @@ enum { EN_SELECT = 0, EN_ALGO = 1, EN_K1 = 2, EN_PRESETS = 6 };
 static const uint8_t WK[16] = {0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24, 26};   /* white keys */
 static const uint8_t BK[11] = {1, 3, 6, 8, 10, 13, 15, 18, 20, 22, 25};                    /* black keys */
 
-enum { PG_PAD, PG_TRIM, PG_PLAY, PG_FX, PG_SONG, PG_KEYS, PG_COUNT };
-static const char *const PG_NAME[PG_COUNT] = {"PAD", "TRIM", "PLAY", "FX", "SONG", "KEYS"};
+enum { PG_PAD, PG_TRIM, PG_PLAY, PG_FX, PG_SONG, PG_KEYS, PG_LEAD, PG_LEAD2, PG_COUNT };
+static const char *const PG_NAME[PG_COUNT] = {"PAD", "TRIM", "PLAY", "FX", "SONG", "KEYS", "LEAD", "LEAD 2"};
 
 static const char *const SCALE_NAME[9] = {"CHROM", "MAJOR", "MINOR", "DORIAN", "PHRYG", "MIXO",
                                           "HARM", "PENT+", "PENT-"};
-static const uint8_t SCALE_LEN[9] = {12, 7, 7, 7, 7, 7, 7, 5, 5};
-static const uint8_t SCALE[9][12] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10},
-                                     {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 10},
-                                     {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 7, 9}, {0, 3, 5, 7, 10}};
 static const char *const MODE_NAME[M_COUNT] = {"ONE SHOT", "GATE", "LOOP"};
 static const char *const QUANT_NAME[5] = {"OFF", "1/16", "1/8", "1/16T", "1/32"};
 static const uint8_t QUANT_T[5] = {0, 24, 48, 16, 12};
@@ -64,6 +60,7 @@ static struct {
     uint16_t ram_old_rate;
     uint32_t ck_ms[32], ck_n, ck_last;
     uint32_t band[15];
+    uint32_t remote_ms;
     uint32_t free_kb;
 } ui;
 
@@ -92,11 +89,15 @@ static int32_t pv_get(uint32_t pg, uint32_t k)
     case 8: return p->mode; case 9: return p->rev; case 10: return p->choke; case 11: return p->fine;
     case 12: return ui.fxsel; case 13: return sg.fxa[ui.fxsel]; case 14: return sg.fxb[ui.fxsel]; case 15: return (sg.fxon >> ui.fxsel) & 1u;
     case 16: return sg.bpm; case 17: return sg.swing; case 18: return sg.quant; case 19: return pt[pd_st.pat].bars ? pt[pd_st.pat].bars : 1;
-    case 20: return sg.keys; case 21: return sg.scale; case 22: return (int32_t)sg.root - 12; default: return sg.metro;
+    case 20: return sg.keys; case 21: return sg.scale; case 22: return (int32_t)sg.root - 12; case 23: return sg.metro;
+    case 24: return sg.lmode; case 25: return sg.lrate; case 26: return sg.lring; case 27: return sg.lmix;
+    case 28: return sg.lchord; case 29: return (int32_t)sg.loct - 2; case 30: return sg.ltone; default: return sg.lgate;
     }
 }
-static const int16_t PV_MIN[24] = {0, -24, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 0, 0, 0, 60, 0, 0, 1, 0, 0, -12, 0};
-static const int16_t PV_MAX[24] = {100, 24, 100, 100, 1000, 1000, 100, 100, 2, 1, 4, 50, 15, 100, 100, 1, 220, 75, 4, 4, 1, 8, 12, 1};
+static const int16_t PV_MIN[32] = {0, -24, 0, 0, 0, 0, 0, 0, 0, 0, 0, -50, 0, 0, 0, 0, 60, 0, 0, 1, 0, 0, -12, 0,
+                                   0, 0, 0, 0, 0, -2, 0, 5};
+static const int16_t PV_MAX[32] = {100, 24, 100, 100, 1000, 1000, 100, 100, 2, 1, 4, 50, 15, 100, 100, 1, 220, 75, 4, 4, 1, 8, 12, 1,
+                                   L_COUNT - 1, 4, 100, 100, 4, 2, 100, 100};
 static void pv_set(uint32_t pg, uint32_t k, int32_t v)
 {
     pad_t *p = &pd[ui.sel];
@@ -113,14 +114,18 @@ static void pv_set(uint32_t pg, uint32_t k, int32_t v)
     case 16: sg.bpm = (uint8_t)v; break; case 17: sg.swing = (uint8_t)v; break; case 18: sg.quant = (uint8_t)v; break;
     case 19: pt[pd_st.pat].bars = (uint8_t)(v == 3 ? (pt[pd_st.pat].bars == 4 ? 2 : 4) : v); break;
     case 20: sg.keys = (uint8_t)v; break; case 21: sg.scale = (uint8_t)v; break; case 22: sg.root = (uint8_t)(v + 12); break;
-    default: sg.metro = (uint8_t)v; break;
+    case 23: sg.metro = (uint8_t)v; break;
+    case 24: sg.lmode = (uint8_t)v; break; case 25: sg.lrate = (uint8_t)v; break; case 26: sg.lring = (uint8_t)v; break;
+    case 27: sg.lmix = (uint8_t)v; break; case 28: sg.lchord = (uint8_t)v; break; case 29: sg.loct = (uint8_t)(v + 2); break;
+    case 30: sg.ltone = (uint8_t)v; break; default: sg.lgate = (uint8_t)v; break;
     }
 }
 static const char *pv_label(uint32_t pg, uint32_t k)
 {
-    static const char *const L[24] = {"VOLUME", "PITCH", "PAN", "FILTER", "START", "END", "ATTACK", "RELEASE",
+    static const char *const L[32] = {"VOLUME", "PITCH", "PAN", "FILTER", "START", "END", "ATTACK", "RELEASE",
                                       "MODE", "REVERSE", "CHOKE", "FINE", "EFFECT", "", "", "ON", "TEMPO", "SWING",
-                                      "QUANT", "BARS", "KEYS", "SCALE", "TRANSP", "METRO"};
+                                      "QUANT", "BARS", "KEYS", "SCALE", "TRANSP", "METRO",
+                                      "MODE", "RATE", "RING", "MIX", "CHORD", "OCTAVE", "TONE", "GATE"};
     if (pg == PG_FX && k == 1u) return FX_A[ui.fxsel];
     if (pg == PG_FX && k == 2u) return FX_B[ui.fxsel];
     return L[pg * 4u + k];
@@ -142,6 +147,11 @@ static void pv_text(uint32_t pg, uint32_t k, char *b)
     case 17: { char *q = put_u(b, (uint32_t)v); put_s(q, "%"); break; }
     case 18: put_s(b, QUANT_NAME[v]); break;
     case 21: put_s(b, SCALE_NAME[v]); break;
+    case 24: put_s(b, L_NAME[v]); break;
+    case 25: { static const char *const R[5] = {"1/8", "1/8T", "1/16", "1/16T", "1/32"}; put_s(b, R[v]); break; }
+    case 28: put_s(b, LCH_NAME[v]); break;
+    case 29: put_i(b, v); break;
+    case 31: { char *q = put_u(b, (uint32_t)v); put_s(q, "%"); break; }
     default: put_u(b, (uint32_t)v); break;
     }
 }
@@ -186,9 +196,11 @@ static void play(int on)
         pd_st.tick = 0; pd_st.tacc = 0; pd_st.ticks_all = 0;
         pd_st.pat = pd_st.pat_next;
         pd_st.playing = 1;
+        PD_OUT(0x0Fu | 0xFAu << 8);
     } else if (!on && pd_st.playing) {
         uint32_t k;
         pd_st.playing = 0;
+        PD_OUT(0x0Fu | 0xFCu << 8);
         pd_st.rec = 0;
         for (k = 0; k < PD_VOICES; k++)
             if (vc[k].on && vc[k].mode != M_ONESHOT && !vc[k].held) vc[k].rel = 1;
@@ -220,6 +232,7 @@ static void key_down(uint32_t i, uint32_t vel)
     if (sg.keys) {                                     /* KEYS: the chosen pad, chromatic or in the scale */
         int32_t s = key_semis(i);
         if (s == 99) return;
+        if (sg.lmode == L_KEYS) { lead_key(s, 1); return; }   /* (LEAD on KEYS: the keys play the lead) */
         pad_on(ui.sel, s, vel);
         ui.key_age[i] = vc_age;
         ui.hit_ms[ui.sel] = fm1_ms;
@@ -258,6 +271,7 @@ static void key_up(uint32_t i)
 {
     int32_t j = -1, k;
     for (k = 0; k < 16; k++) if (WK[k] == i) j = k;
+    if (sg.keys && sg.lmode == L_KEYS) { int32_t s = key_semis(i); if (s != 99) lead_key(s, 0); return; }
     if (sg.keys) {
         for (k = 0; k < (int32_t)PD_VOICES; k++)
             if (vc[k].on && vc[k].age == ui.key_age[i] && vc[k].held) { vc[k].held = 0; if (vc[k].mode != M_ONESHOT) vc[k].rel = 1; }
@@ -291,7 +305,7 @@ static void button(uint32_t b)
         if (pd_st.playing || rsm.on) say("STOP TO SAVE");
         else say(pads_save() ? "NOT SAVED" : "SAVED");
         break;
-    case BT_ARP: sg.metro = (uint8_t)!sg.metro; say(sg.metro ? "METRONOME ON" : "METRONOME OFF"); break;
+    case BT_ARP: page_go(ui.page == PG_LEAD ? PG_LEAD2 : PG_LEAD); break;   /* LEAD -> LEAD 2 */
     case BT_SEQ: sg.chain = (uint8_t)!sg.chain; say(sg.chain ? "CHAIN ON" : "CHAIN OFF"); break;
     case BT_PLAY: play(!pd_st.playing); break;
     case BT_REC: ui.rec_down = 1; ui.rec_used = 0; break;
@@ -309,6 +323,99 @@ static void button_up(uint32_t b)
     else if (b == BT_EDIT) ui.edit_down = 0;
 }
 
+/* FM1 Pocket's controller, CCs on MIDI channel 15: 1 PLAY (0 stop) 2 REC 3 the pattern 4 tempo-60 (5: tempo-120) 6 swing
+ * 7 quantise 8 metronome 9 chain 10 the DJ filter 11 the bank 12 KEYS 13 scale 14 transpose+12; 16..31 the effects on
+ * (64 and up), 32..47 their first value, 48..63 their second (0..127 -> 0..100); 64 the pad chosen, then on it 65 volume
+ * 66 pitch+64 67 pan 68 filter 69 start 70 end 71 attack 72 release 73 mode 74 reverse 75 choke 76 fine+64; 80..87
+ * LEAD (mode rate ring mix octave+2 tone gate chord); 90 the pattern's bars, 91 the pattern cleared (127), 93 a pad
+ * erased from it. The FM-1 answers in kind: what changes here goes out on the same CCs (the phone follows), the pads
+ * as notes on channel 1, START / STOP / the clock. */
+static uint32_t pc(uint32_t v) { return v * 100u / 127u; }
+static void remote_cc(uint32_t cc, uint32_t v)
+{
+    pad_t *p = &pd[ui.sel];
+    if (cc >= 16u && cc < 32u) { sg.fxon = (uint16_t)(v >= 64u ? sg.fxon | 1u << (cc - 16u) : sg.fxon & ~(1u << (cc - 16u))); return; }
+    if (cc >= 32u && cc < 48u) { sg.fxa[cc - 32u] = (uint8_t)pc(v); return; }
+    if (cc >= 48u && cc < 64u) { sg.fxb[cc - 48u] = (uint8_t)pc(v); return; }
+    switch (cc) {
+    case 1: play(v >= 64u); break;
+    case 2: pd_st.rec = v >= 64u; if (pd_st.rec && !pd_st.playing) play(1); break;
+    case 3: pd_st.pat_next = (uint8_t)(v % PT_N); if (!pd_st.playing) pd_st.pat = pd_st.pat_next; break;
+    case 4: sg.bpm = (uint8_t)pd_clamp((int32_t)v + 60, 60, 220); break;
+    case 5: sg.bpm = (uint8_t)pd_clamp((int32_t)v + 120, 60, 220); break;
+    case 6: sg.swing = (uint8_t)(v > 75u ? 75u : v); break;
+    case 7: sg.quant = (uint8_t)(v % 5u); break;
+    case 8: sg.metro = v >= 64u; break;
+    case 9: sg.chain = v >= 64u; break;
+    case 10: sg.master_cut = (uint8_t)(v >= 126u ? 128u : v); break;
+    case 11: ui.bank = (uint8_t)(v & 3u); ui.sel = (uint8_t)(ui.bank * 16u + ui.sel % 16u); break;
+    case 12: sg.keys = v >= 64u; break;
+    case 13: sg.scale = (uint8_t)(v % 9u); break;
+    case 14: sg.root = (uint8_t)pd_clamp((int32_t)v, 0, 24); break;
+    case 64: ui.sel = (uint8_t)(v % PD_N); ui.bank = (uint8_t)(ui.sel / 16u); break;
+    case 65: p->vol = (uint8_t)pc(v); break;
+    case 66: p->pitch = (int8_t)pd_clamp((int32_t)v - 64, -24, 24); break;
+    case 67: p->pan = (uint8_t)pc(v); break;
+    case 68: p->cut = (uint8_t)pc(v); break;
+    case 69: p->start = (uint16_t)pd_clamp((int32_t)(v * 1000u / 127u), 0, p->end - 10); break;
+    case 70: p->end = (uint16_t)pd_clamp((int32_t)(v * 1000u / 127u), p->start + 10, 1000); break;
+    case 71: p->atk = (uint8_t)pc(v); break;
+    case 72: p->rel = (uint8_t)pc(v); break;
+    case 73: p->mode = (uint8_t)(v % M_COUNT); break;
+    case 74: p->rev = v >= 64u; break;
+    case 75: p->choke = (uint8_t)(v % 5u); break;
+    case 76: p->fine = (int8_t)pd_clamp((int32_t)v - 64, -50, 50); break;
+    case 80: sg.lmode = (uint8_t)(v % L_COUNT); break;
+    case 81: sg.lrate = (uint8_t)(v % 5u); break;
+    case 82: sg.lring = (uint8_t)pc(v); break;
+    case 83: sg.lmix = (uint8_t)pc(v); break;
+    case 84: sg.loct = (uint8_t)(v % 5u); break;
+    case 85: sg.ltone = (uint8_t)pc(v); break;
+    case 86: sg.lgate = (uint8_t)pd_clamp((int32_t)pc(v), 5, 100); break;
+    case 87: sg.lchord = (uint8_t)(v % 5u); break;
+    case 90: pt[pd_st.pat].bars = (uint8_t)(v == 2u || v == 4u ? v : 1u); break;
+    case 91: if (v >= 64u) { uint32_t f = irq_save(); pt[pd_st.pat].n = 0; irq_restore(f); } break;
+    case 93: rec_erase(v % PD_N); break;
+    }
+    ui.remote_ms = fm1_ms;
+}
+/* what is here, as the CCs above: what changed since the last look goes out (a few each frame) */
+static uint32_t remote_val(uint32_t cc)
+{
+    pad_t *p = &pd[ui.sel];
+    if (cc >= 16u && cc < 32u) return (sg.fxon >> (cc - 16u)) & 1u ? 127u : 0u;
+    if (cc >= 32u && cc < 48u) return sg.fxa[cc - 32u] * 127u / 100u;
+    if (cc >= 48u && cc < 64u) return sg.fxb[cc - 48u] * 127u / 100u;
+    switch (cc) {
+    case 1: return pd_st.playing ? 127u : 0u; case 2: return pd_st.rec ? 127u : 0u; case 3: return pd_st.pat_next;
+    case 4: return sg.bpm <= 187u ? sg.bpm - 60u : 255u; case 5: return sg.bpm > 187u ? sg.bpm - 120u : 255u;
+    case 6: return sg.swing; case 7: return sg.quant; case 8: return sg.metro ? 127u : 0u; case 9: return sg.chain ? 127u : 0u;
+    case 10: return sg.master_cut > 127u ? 127u : sg.master_cut; case 11: return ui.bank; case 12: return sg.keys ? 127u : 0u;
+    case 13: return sg.scale; case 14: return sg.root;
+    case 64: return ui.sel; case 65: return p->vol * 127u / 100u; case 66: return (uint32_t)(p->pitch + 64);
+    case 67: return p->pan * 127u / 100u; case 68: return p->cut * 127u / 100u; case 69: return p->start * 127u / 1000u;
+    case 70: return p->end * 127u / 1000u; case 71: return p->atk * 127u / 100u; case 72: return p->rel * 127u / 100u;
+    case 73: return p->mode; case 74: return p->rev ? 127u : 0u; case 75: return p->choke; case 76: return (uint32_t)(p->fine + 64);
+    case 80: return sg.lmode; case 81: return sg.lrate; case 82: return sg.lring * 127u / 100u; case 83: return sg.lmix * 127u / 100u;
+    case 84: return sg.loct; case 85: return sg.ltone * 127u / 100u; case 86: return sg.lgate * 127u / 100u; case 87: return sg.lchord;
+    case 90: return pt[pd_st.pat].bars ? pt[pd_st.pat].bars : 1u;
+    default: return 255u;
+    }
+}
+static void remote_echo(void)                     /* (ui_frame) */
+{
+    static uint8_t last[96];
+    static uint32_t at;
+    uint32_t sent = 0, k;
+    if (!midi_out_room()) return;
+    for (k = 0; k < 96u && sent < 12u; k++, at = (at + 1u) % 96u) {
+        uint32_t cc = at, v = remote_val(cc);
+        if (v > 127u || last[cc] == (uint8_t)(v + 1u)) continue;
+        last[cc] = (uint8_t)(v + 1u);
+        midi_out_event(0x0Bu | 0xBEu << 8 | cc << 16 | v << 24);
+        sent++;
+    }
+}
 static void midi_poll(void)
 {
     if (midi_in_overflow) { mi_r = mi_w; midi_in_overflow = 0; voices_all_off(); return; }
@@ -327,8 +434,12 @@ static void midi_poll(void)
         }
         if (s == 0xFAu) { play(0); play(1); continue; }
         if (s == 0xFCu) { play(0); continue; }
+        if (st == 0xB0u && ch == 14u) { remote_cc(d1, d2); continue; }   /* FM1 Pocket: the phone as this firmware's controller */
         if (st == 0x90u && d2) {
-            if (ch == 0u && d1 >= 36u && d1 < 36u + PD_N) { pad_on(d1 - 36u, 0, d2); ui.hit_ms[d1 - 36u] = fm1_ms; }
+            if (ch == 0u && d1 >= 36u && d1 < 36u + PD_N) {
+                pad_on(d1 - 36u, 0, d2); ui.hit_ms[d1 - 36u] = fm1_ms;
+                if (pd_st.rec && pd_st.playing) (void)rec_add(d1 - 36u, 0, d2);   /* (the phone's pads record too) */
+            }
             else if (ch == 1u) pad_on(ui.sel, (int32_t)d1 - 60, d2);
         } else if (st == 0x80u || st == 0x90u) {
             if (ch == 0u && d1 >= 36u && d1 < 36u + PD_N) pad_off(d1 - 36u);
@@ -402,7 +513,7 @@ static void ui_leds(void)
         else if (i == BT_LFO && rsm.on) m = LED_BREATH;
         else if (i == BT_SCL && sg.keys) m = LED_ON;
         else if (i == BT_FX && sg.fxon) m = LED_ON;
-        else if (i == BT_ARP && sg.metro) m = LED_ON;
+        else if (i == BT_ARP && sg.lmode) m = ui.page == PG_LEAD || ui.page == PG_LEAD2 ? LED_ON : LED_BREATH;
         else if (i == BT_SEQ && sg.chain) m = LED_ON;
         else if (i == BT_SAVE && ui.ram_pad >= 0) m = LED_BREATH;
         else if ((i == BT_EDIT && ui.page == PG_PAD) || (i == BT_ENV && ui.page == PG_TRIM) || (i == BT_GLO && ui.page == PG_SONG))
@@ -437,7 +548,7 @@ static void cell(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t bg, uint16
     if (top) gfx_text(x + 4, y + 2, &F_LABEL, top, C_DIM);
     for (i = 0; i < 6u && name[i]; i++) t[i] = name[i];
     t[i] = 0;
-    gfx_text(x + 4, y + h - 17, &F_LABEL, t, C_INK);
+    gfx_text(x + 4, y + h - 17, &F_LABEL, t, bg == C_ACC || bg == C_FXON ? C_BG : C_INK);
 }
 static const char *pad_name(uint32_t p);           /* pads_store.c */
 static void text_fit(int32_t x, int32_t y, const ab_font_t *f, const char *s, int32_t w, uint16_t c)   /* cut to w */
@@ -490,7 +601,7 @@ static void draw(void)
     /* the page: its four values */
     gfx_fill(6, 178, 228, 1, C_RULE);
     q = put_s(b, PG_NAME[ui.page]);
-    if (ui.page != PG_FX && ui.page != PG_SONG && ui.page != PG_KEYS) { q = put_s(q, "  "); *q++ = (char)('A' + ui.sel / 16u); put_u(q, ui.sel % 16u + 1u); }
+    if (ui.page < PG_FX) { q = put_s(q, "  "); *q++ = (char)('A' + ui.sel / 16u); put_u(q, ui.sel % 16u + 1u); }
     gfx_text(8, 181, &F_LABEL, b, C_CYN);
     for (k = 0; k < 4u; k++) {
         char v[16];
@@ -510,6 +621,7 @@ static void ui_frame(void)
 {
     uint32_t bnd, y0 = 0, run = 0;
     ui_leds();
+    remote_echo();
     draw();
     ui.frames++;
     for (bnd = 0; bnd < 15u; bnd++) {                  /* only the bands that changed go out */

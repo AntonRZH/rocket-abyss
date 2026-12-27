@@ -9,6 +9,9 @@
 #ifndef AB_BLOCK
 #define AB_BLOCK 32u
 #endif
+#ifndef PD_OUT
+#define PD_OUT(pkt) ((void)0)                 /* (a MIDI packet out to the phone; the firmware sends it on USB) */
+#endif
 #define PD_N 64u                          /* pads: 4 banks x 16 */
 #define PD_VOICES 12u
 #define SM_BLK 256u                       /* samples an ADPCM block */
@@ -46,7 +49,18 @@ typedef struct {                          /* the song's settings (saved with the
     uint8_t fxa[FX_COUNT], fxb[FX_COUNT]; /* each effect's two values, 0..100 */
     uint16_t fxon;                        /* the effects on */
     uint8_t master_cut, rsv[5];
+    /* LEAD: no oscillator of its own; three tuned resonators sing with the sound of the pads playing, on the notes of
+     * an arp (or a held chord, or the keys) in the song's scale */
+    uint8_t lmode, lrate, lring, lmix;    /* L_*, 0..4 (1/8 1/8T 1/16 1/16T 1/32), 0..100, 0..100 */
+    uint8_t loct, ltone, lgate, lchord;   /* -2..2 (+2), 0..100, 5..100 %, 0..4 */
 } song_t;
+enum { L_OFF, L_UP, L_DOWN, L_UPDOWN, L_RANDOM, L_CHORD, L_DRONE, L_KEYS, L_COUNT };
+static const char *const L_NAME[L_COUNT] = {"OFF", "UP", "DOWN", "UP DN", "RANDOM", "CHORD", "DRONE", "KEYS"};
+static const char *const LCH_NAME[5] = {"TRIAD", "7TH", "SUS", "POWER", "SCALE"};
+static const uint8_t SCALE_LEN[9] = {12, 7, 7, 7, 7, 7, 7, 5, 5};
+static const uint8_t SCALE[9][12] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10},
+                                     {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 10},
+                                     {0, 2, 3, 5, 7, 8, 11}, {0, 2, 4, 7, 9}, {0, 3, 5, 7, 10}};
 
 typedef struct { uint16_t tick, len; uint8_t pad, vel; } ev_t;
 typedef struct { uint8_t n, bars, rsv[2]; ev_t e[PT_EV]; } pat_t;
@@ -59,6 +73,27 @@ static pat_t pt[PT_N];
 static const uint8_t *sm_src[PD_N];
 static uint32_t sm_len[PD_N];
 static uint16_t sm_rate[PD_N];
+enum { SF_ADPCM, SF_ULAW, SF_PCM16 };     /* the sound's form: ADPCM blocks (compact), 8-bit mu-law (cleaner), 16-bit (the phone) */
+static uint8_t sm_fmt[PD_N];
+static int16_t ulaw_dec(uint8_t u)
+{
+    int32_t t;
+    u = (uint8_t)~u;
+    t = (((int32_t)(u & 0x0F) << 3) + 0x84) << ((u & 0x70) >> 4);
+    return (int16_t)(u & 0x80 ? 0x84 - t : t - 0x84);
+}
+static int16_t ULAW[256];
+static uint8_t ulaw_enc(int32_t x)
+{
+    int32_t sign = 0, exp = 7, mant;
+    uint32_t mask;
+    if (x < 0) { x = -x; sign = 0x80; }
+    if (x > 32635) x = 32635;
+    x += 0x84;
+    for (mask = 0x4000; !(x & (int32_t)mask) && exp > 0; mask >>= 1) exp--;
+    mant = (x >> (exp + 3)) & 0x0F;
+    return (uint8_t)~(sign | (exp << 4) | mant);
+}
 
 static const int16_t IMA_STEP[89] = {7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55,
     60, 66, 73, 80, 88, 97, 107, 118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544,
@@ -110,7 +145,7 @@ typedef struct {
     uint32_t s0, s1;                      /* its range, samples */
     int32_t env, ea, er;                  /* Q16 level, attack and release steps */
     int32_t gl, gr, lp[2], k;             /* pan gains Q15, filter state and coefficient Q15 */
-    uint8_t pad, on, held, rel, rev, mode, choke, kill;
+    uint8_t pad, on, held, rel, rev, mode, choke, kill, fmt;
     uint32_t age, off_at;                 /* start order; the sequencer's release tick (0 none) */
 } voice_t;
 static voice_t vc[PD_VOICES];
@@ -198,6 +233,7 @@ static void pad_on(uint32_t p, int32_t semis, uint32_t vel)
     v->k = q->cut >= 100 ? 32767 : (int32_t)(400 + q->cut * q->cut * 3);
     v->lp[0] = v->lp[1] = 0;
     v->mode = q->mode;
+    v->fmt = sm_fmt[p];
     v->choke = q->choke;
     v->held = 1;
     v->rel = 0;
@@ -206,6 +242,7 @@ static void pad_on(uint32_t p, int32_t semis, uint32_t vel)
     v->age = ++vc_age;
     v->on = 1;
     pd_st.hit64 |= (uint64_t)1 << p;
+    PD_OUT(0x09u | 0x90u << 8 | (36u + p) << 16 | (vel & 0x7Fu) << 24);   /* (the phone lights the pad) */
 }
 static void pad_off(uint32_t p)                   /* a key let go: its GATE and LOOP voices release */
 {
@@ -229,14 +266,24 @@ static void voice_run(voice_t *v, int32_t *l, int32_t *r, uint32_t n)
     const uint8_t *src = sm_src[v->pad];
     if (!src) { v->on = 0; return; }
     for (i = 0; i < n; i++) {
-        uint32_t ip = v->pos >> 12, fr = v->pos & 4095u, b = ip / SM_BLK, o = ip % SM_BLK;
+        uint32_t ip = v->pos >> 12, fr = v->pos & 4095u;
         int32_t a, c, x;
-        if ((int32_t)b != v->blk) {
-            adpcm_block(src + b * SM_BLKB, v->c);
-            v->blk = (int32_t)b;
+        if (v->fmt == SF_ULAW) {                         /* (random access: no blocks) */
+            a = ULAW[src[ip]];
+            c = ip + 1u < sm_len[v->pad] ? ULAW[src[ip + 1u]] : a;
+        } else if (v->fmt == SF_PCM16) {
+            const int16_t *w = (const int16_t *)(const void *)src;
+            a = w[ip];
+            c = ip + 1u < sm_len[v->pad] ? w[ip + 1u] : a;
+        } else {
+            uint32_t b = ip / SM_BLK, o = ip % SM_BLK;
+            if ((int32_t)b != v->blk) {
+                adpcm_block(src + b * SM_BLKB, v->c);
+                v->blk = (int32_t)b;
+            }
+            a = v->c[o];
+            c = o + 1u < SM_BLK ? v->c[o + 1u] : a;
         }
-        a = v->c[o];
-        c = o + 1u < SM_BLK ? v->c[o + 1u] : a;
         x = a + (((c - a) * (int32_t)fr) >> 12);
         /* the envelope */
         if (v->kill) { v->env -= 65536 / 220; if (v->env <= 0) { v->on = 0; return; } }
@@ -301,6 +348,7 @@ static void seq_advance(uint32_t n)               /* n samples of time */
     while (pd_st.tacc >= 65536u) {
         uint32_t k;
         pd_st.tacc -= 65536u;
+        if (pd_st.tick % 4u == 0u) PD_OUT(0x0Fu | 0xF8u << 8);   /* (the clock out, 24 a beat: the phone's playhead) */
         seq_tick(pd_st.tick);
         pd_st.ticks_all++;
         for (k = 0; k < PD_VOICES; k++)
@@ -325,6 +373,7 @@ static void seq_advance(uint32_t n)               /* n samples of time */
 #ifndef PD_POOL
 #define PD_POOL
 #endif
+
 static int16_t fx_dl[2][FXD_N] PD_POOL;       /* DUB, TEMPO */
 static int16_t fx_cap[CAP_N] PD_POOL;
 static int16_t fx_comb[2][1024] PD_POOL;
@@ -622,6 +671,104 @@ static void rs_feed(const int32_t *l, const int32_t *r, uint32_t n)
     }
 }
 
+
+/* ---------------------------------------------------------------- LEAD --- */
+/* three comb resonators (a delay a period long, fed back through a low pass): what goes in is the pads' own sound, what
+ * comes out rings at the resonator's pitch - the drums sing the arp's notes. RING how long they ring, TONE how bright,
+ * MIX how loud. The arp runs on its own clock at the song's tempo (playing or not): UP DOWN UP DN RANDOM over the
+ * chord (TRIAD 7TH SUS POWER or the whole SCALE, from the song's root, OCT octaves), CHORD all at once each step,
+ * DRONE the chord held, KEYS the notes played in KEYS mode. GATE: how long a step rings before it lets go. */
+#define LR_N 3u
+#define LR_BUF 2048u
+static int16_t lr_buf[LR_N][LR_BUF] PD_POOL;
+static struct {
+    uint32_t w[LR_N], dly[LR_N];          /* write place; delay Q8 */
+    int32_t lp[LR_N], gate[LR_N], gv[LR_N];
+    uint32_t off_at[LR_N];
+    uint32_t tacc, tick, step, nextr, idx;
+    int32_t dir;
+    int8_t key_note[LR_N];
+    uint8_t keys_on;
+} ld;
+static uint32_t ld_rand = 0xACE1u;
+static int32_t ld_chord(int32_t *o)               /* the chord's notes, MIDI (CHROMATIC builds its chords as MAJOR) */
+{
+    static const int8_t DEG[5][8] = {{0, 2, 4, -1}, {0, 2, 4, 6, -1}, {0, 3, 4, -1}, {0, 4, 7, -1}, {0, 1, 2, 3, 4, 5, 6, -1}};
+    uint32_t sc = sg.scale % 9u ? sg.scale % 9u : 1u;
+    int32_t n = 0, k, len = SCALE_LEN[sc], base = 48 + (int32_t)sg.root - 12 + ((int32_t)sg.loct - 2) * 12;
+    const int8_t *d = DEG[sg.lchord % 5u];
+    for (k = 0; d[k] >= 0 && n < 8; k++)
+        o[n++] = base + SCALE[sc][d[k] % len] + 12 * (d[k] / len);
+    return n;
+}
+static void ld_note(uint32_t r, int32_t note, uint32_t ticks)
+{
+    uint32_t fq16;
+    note = pd_clamp(note, 24, 108);
+    fq16 = (uint32_t)(((uint64_t)440u * cents_q16((note - 69) * 100)));   /* Hz, Q16 */
+    ld.dly[r] = (uint32_t)(((uint64_t)AB_FS << 24) / fq16);
+    if (ld.dly[r] > (LR_BUF - 4u) * 256u) ld.dly[r] = (LR_BUF - 4u) * 256u;
+    ld.gate[r] = 1;
+    ld.off_at[r] = ticks ? ld.tick + ticks : 0u;
+}
+static void ld_tick(void)                         /* the arp's tick (96 a beat) */
+{
+    static const uint8_t RT[5] = {48, 32, 24, 16, 12};
+    uint32_t rate = RT[sg.lrate % 5u], gate, r;
+    int32_t ch[8], n;
+    ld.tick++;
+    for (r = 0; r < LR_N; r++)
+        if (ld.off_at[r] && ld.tick >= ld.off_at[r]) { ld.gate[r] = 0; ld.off_at[r] = 0; }
+    if (sg.lmode == L_OFF || sg.lmode == L_KEYS) return;
+    if (ld.tick % rate) return;
+    n = ld_chord(ch);
+    gate = rate * (sg.lgate ? sg.lgate : 50u) / 100u;
+    if (!gate) gate = 1;
+    if (sg.lmode == L_DRONE) { for (r = 0; r < LR_N && (int32_t)r < n; r++) ld_note(r, ch[r], 0); return; }
+    if (sg.lmode == L_CHORD) { for (r = 0; r < LR_N && (int32_t)r < n; r++) ld_note(r, ch[r], gate); return; }
+    {
+        int32_t k;
+        if (sg.lmode == L_RANDOM) { ld_rand = ld_rand * 1103515245u + 12345u; k = (int32_t)((ld_rand >> 16) % (uint32_t)n); }
+        else if (sg.lmode == L_DOWN) k = n - 1 - (int32_t)(ld.idx++ % (uint32_t)n);
+        else if (sg.lmode == L_UPDOWN && n > 1) { uint32_t per = 2u * (uint32_t)n - 2u, p = ld.idx++ % per; k = (int32_t)(p < (uint32_t)n ? p : per - p); }
+        else k = (int32_t)(ld.idx++ % (uint32_t)n);
+        ld_note(ld.nextr, ch[k], gate);
+        ld.nextr = (ld.nextr + 1u) % LR_N;      /* (the last ones ring on, round robin) */
+    }
+}
+static void lead_key(int32_t semis, uint32_t on)  /* KEYS mode with LEAD on KEYS: the lead plays the keys */
+{
+    uint32_t r;
+    int32_t note = 60 + semis;
+    if (on) { r = ld.nextr; ld.nextr = (ld.nextr + 1u) % LR_N; ld.key_note[r] = (int8_t)note; ld_note(r, note, 0); }
+    else for (r = 0; r < LR_N; r++) if (ld.key_note[r] == note && ld.gate[r]) { ld.gate[r] = 0; ld.key_note[r] = 0; }
+}
+static void lead_run(const int32_t *bl, const int32_t *br, int32_t *l, int32_t *r, uint32_t n)
+{
+    uint32_t i, k, inc = (uint32_t)sg.bpm * TPB * 65536u / (60u * AB_FS) * n;
+    int32_t fbmax = 29000 + sg.lring * 37, tone = 3000 + sg.ltone * 290, mix = sg.lmix * 300;
+    ld.tacc += inc;                                /* (its own clock: the arp goes on, the transport stopped or not) */
+    while (ld.tacc >= 65536u) { ld.tacc -= 65536u; ld_tick(); }
+    if (sg.lmode == L_OFF || !sg.lmix) return;
+    for (k = 0; k < LR_N; k++) {
+        int16_t *b = lr_buf[k];
+        int32_t target = ld.gate[k] ? fbmax : fbmax / 2;   /* (let go: it dies away quickly) */
+        uint32_t ip = ld.dly[k] >> 8, fr = ld.dly[k] & 255u;
+        if (!ld.dly[k]) continue;
+        for (i = 0; i < n; i++) {
+            int32_t y0 = b[(ld.w[k] - ip) & (LR_BUF - 1u)], y1 = b[(ld.w[k] - ip - 1u) & (LR_BUF - 1u)], y, in;
+            y = y0 + (((y1 - y0) * (int32_t)fr) >> 8);
+            ld.gv[k] += (target - ld.gv[k]) >> 9;
+            ld.lp[k] += ((y - ld.lp[k]) * tone) >> 15;
+            in = ((bl[i] + br[i]) >> 3) * (ld.gate[k] ? 1 : 0);
+            b[ld.w[k]++ & (LR_BUF - 1u)] = (int16_t)sat(in + ((ld.lp[k] * ld.gv[k]) >> 15));
+            y = (ld.lp[k] * mix) >> 15;
+            l[i] += k == 1u ? y / 2 : k == 0u ? y : y / 3;   /* (spread across) */
+            r[i] += k == 1u ? y / 2 : k == 2u ? y : y / 3;
+        }
+    }
+}
+
 /* ---------------------------------------------------------------- render --- */
 static void dsp_init(void)
 {
@@ -629,16 +776,23 @@ static void dsp_init(void)
     pd_st.outg = 32768;
     pd_st.master = 26000;
     sg.master_cut = 64;
+    {
+        uint32_t k;
+        for (k = 0; k < 256u; k++) ULAW[k] = ulaw_dec((uint8_t)k);
+    }
+    sg.lmode = L_OFF; sg.lrate = 2; sg.lring = 70; sg.lmix = 60; sg.loct = 2; sg.ltone = 55; sg.lgate = 60; sg.lchord = 0;
 }
 static void dsp_render(int32_t *out, uint32_t n)      /* n == AB_BLOCK; out: L, R interleaved, Q15 */
 {
-    static int32_t l[AB_BLOCK], r[AB_BLOCK];
+    static int32_t l[AB_BLOCK], r[AB_BLOCK], bl[AB_BLOCK], br[AB_BLOCK];
     uint32_t i, k;
     int32_t master;
     seq_advance(n);
     for (i = 0; i < n; i++) l[i] = r[i] = 0;
     for (k = 0; k < PD_VOICES; k++)
         if (vc[k].on) voice_run(&vc[k], l, r, n);
+    for (i = 0; i < n; i++) { bl[i] = l[i]; br[i] = r[i]; }
+    lead_run(bl, br, l, r, n);                        /* (the pads' sound into the LEAD's resonators) */
     fx_run(l, r, n);
     if (sg.master_cut != 64u) {                       /* ALGORITHM: the DJ filter (down: low pass, up: high pass) */
         int32_t hp = sg.master_cut > 64u, d = hp ? sg.master_cut - 64 : 64 - sg.master_cut, h;

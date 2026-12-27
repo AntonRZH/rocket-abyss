@@ -29,6 +29,12 @@ static uint32_t crc32b(const uint8_t *p, uint32_t n)
 }
 static const char *pad_name(uint32_t p) { return pad_names[p][0] ? pad_names[p] : "PAD"; }
 static uint32_t sm_blocks(uint32_t n) { return (n + SM_BLK - 1u) / SM_BLK; }
+/* an entry's mode byte: bits 0-1 the play mode, bits 6-7 the form (SF_*): its bytes */
+static uint32_t sm_bytes(const sm_ent_t *e)
+{
+    uint32_t f = (uint32_t)e->mode >> 6;
+    return f == SF_ULAW ? e->n : f == SF_PCM16 ? e->n * 2u : sm_blocks(e->n) * SM_BLKB;
+}
 static void xip_copy(void *d, uint32_t off, uint32_t n) { const uint8_t *s = fm1_xip_ptr(off); uint8_t *o = d; while (n--) *o++ = *s++; }
 
 /* an erase with the sound faded out first */
@@ -57,8 +63,9 @@ static void tab_load(void)
         const sm_ent_t *e = &tab_ram.e[k];
         uint32_t i;
         if (e->n >= 64u && e->rate >= 4000u && e->rate <= 48000u && e->off < SM_END - SM_DATA &&
-            sm_blocks(e->n) * SM_BLKB <= SM_END - SM_DATA - e->off) {
+            ((uint32_t)e->mode >> 6) != SF_PCM16 && sm_bytes(e) <= SM_END - SM_DATA - e->off) {
             sm_src[k] = fm1_xip_ptr(SM_DATA + e->off);
+            sm_fmt[k] = (uint8_t)((uint32_t)e->mode >> 6);
             sm_len[k] = e->n;
             sm_rate[k] = e->rate;
             for (i = 0; i < 11u; i++) pad_names[k][i] = e->name[i] >= 32 && e->name[i] < 127 ? e->name[i] : 0;
@@ -75,7 +82,7 @@ static uint32_t tab_free_at(void)                  /* the first byte after every
     uint32_t k, end = 0;
     for (k = 0; k < PD_N; k++)
         if (tab_ram.e[k].n) {                      /* (a pad being replaced by a resampled sound keeps its old room) */
-            uint32_t e = tab_ram.e[k].off + sm_blocks(tab_ram.e[k].n) * SM_BLKB;
+            uint32_t e = tab_ram.e[k].off + sm_bytes(&tab_ram.e[k]);
             if (e > end) end = e;
         }
     return (end + 3u) & ~3u;
@@ -97,7 +104,7 @@ static void pad_defaults(uint32_t k)
     pad_t *p = &pd[k];
     p->pitch = 0; p->fine = 0; p->vol = tab_ram.e[k].vol ? tab_ram.e[k].vol : 85; p->pan = 50;
     p->start = 0; p->end = 1000; p->atk = 0; p->rel = 20;
-    p->mode = tab_ram.e[k].mode < M_COUNT ? tab_ram.e[k].mode : M_ONESHOT; p->rev = 0; p->choke = 0; p->cut = 100;
+    p->mode = (tab_ram.e[k].mode & 3u) < M_COUNT ? tab_ram.e[k].mode & 3u : M_ONESHOT; p->rev = 0; p->choke = 0; p->cut = 100;
 }
 
 /* ---- the first start: the built-in kit as bank A ---- */
@@ -113,19 +120,17 @@ static void kit_create(void)
         if (st_erase(SM_TAB + k * 4096u)) return;
     for (k = 0; k < PD_N; k++) { tab_ram.e[k].n = 0; tab_ram.e[k].off = 0; }
     for (k = 0; k < 16u; k++) {
-        uint32_t n = kit_make(k, pcm, CAP_N), nb = sm_blocks(n), i;
-        ima_t st = {0, 0};
-        for (i = n; i < nb * SM_BLK; i++) pcm[i] = 0;
-        for (i = 0; i < nb; i++) adpcm_enc_block(&st, pcm + i * SM_BLK, rsm_buf + i * SM_BLKB);
-        if (fl_write(SM_DATA + off, rsm_buf, nb * SM_BLKB)) return;
+        uint32_t n = kit_make(k, pcm, CAP_N), nb = n, i;          /* (8-bit mu-law: cleaner than ADPCM) */
+        for (i = 0; i < n; i++) rsm_buf[i] = ulaw_enc(pcm[i]);
+        if (fl_write(SM_DATA + off, rsm_buf, n)) return;
         tab_ram.e[k].off = off;
         tab_ram.e[k].n = n;
         tab_ram.e[k].rate = 16000;
-        tab_ram.e[k].mode = (k == 11u || k == 12u || k == 15u) ? M_GATE : M_ONESHOT;
+        tab_ram.e[k].mode = (uint8_t)(((k == 11u || k == 12u || k == 15u) ? M_GATE : M_ONESHOT) | SF_ULAW << 6);
         tab_ram.e[k].vol = 85;
         for (i = 0; i < 12u; i++) tab_ram.e[k].name[i] = 0;
         for (i = 0; KIT_NAME[k][i] && i < 11u; i++) tab_ram.e[k].name[i] = KIT_NAME[k][i];
-        off = (off + nb * SM_BLKB + 3u) & ~3u;
+        off = (off + nb + 3u) & ~3u;
         fm1_wdt_feed();
     }
     tab_ram.magic = SM_MAGIC;
@@ -213,12 +218,14 @@ static void rs_finish(void)
     if (rsm.nblk < 2u) { say("TOO SHORT"); return; }
     if (ui.ram_pad >= 0 && (uint32_t)ui.ram_pad != p) {   /* the last one not kept: its pad as it was */
         sm_src[ui.ram_pad] = ui.ram_old_src; sm_len[ui.ram_pad] = ui.ram_old_len; sm_rate[ui.ram_pad] = ui.ram_old_rate;
+        sm_fmt[ui.ram_pad] = (uint8_t)((uint32_t)tab_ram.e[ui.ram_pad].mode >> 6);
     }
     if ((uint32_t)ui.ram_pad != p) { ui.ram_old_src = sm_src[p]; ui.ram_old_len = sm_len[p]; ui.ram_old_rate = sm_rate[p]; }
     voices_all_off();
     sm_src[p] = rsm_buf;
     sm_len[p] = rsm.nblk * SM_BLK;
     sm_rate[p] = 16000;
+    sm_fmt[p] = SF_ADPCM;
     pd[p].start = 0; pd[p].end = 1000; pd[p].pitch = 0; pd[p].fine = 0; pd[p].rev = 0; pd[p].mode = M_ONESHOT; pd[p].vol = 90; pd[p].cut = 100;
     pad_names[p][0] = 'R'; pad_names[p][1] = 'E'; pad_names[p][2] = 'S'; pad_names[p][3] = (char)('A' + p / 16u);
     put_u(&pad_names[p][4], p % 16u + 1u);
@@ -242,7 +249,7 @@ static int pads_save(void)
         tab_ram.e[p].off = at;
         tab_ram.e[p].n = sm_len[p];
         tab_ram.e[p].rate = 16000;
-        tab_ram.e[p].mode = M_ONESHOT;
+        tab_ram.e[p].mode = M_ONESHOT | SF_ADPCM << 6;
         tab_ram.e[p].vol = 90;
         for (b = 0; b < 12u; b++) tab_ram.e[p].name[b] = pad_names[p][b];
         ui.ram_pad = -1;
@@ -275,12 +282,12 @@ static void pads_boot(void)
 }
 
 /* ---- the phone's commands (the installer's framing: ota_dec[2] the command, the body from ota_dec + 6) ---- */
-static uint8_t sx_msg[8 + 4 + 260], sx_wire[2 + 320];
+static uint8_t sx_msg[8 + 4 + 600], sx_wire[2 + 700];
 static int sx_reply(uint32_t cmd, uint32_t code, const uint8_t *body, uint32_t n)
 {
     uint32_t i, s = 0, w;
     sx_msg[0] = 0; sx_msg[1] = 0x59; sx_msg[2] = (uint8_t)cmd;
-    sx_msg[3] = (uint8_t)(n + 1u); sx_msg[4] = (uint8_t)((n + 1u) >> 8); sx_msg[5] = 0;
+    sx_msg[3] = (uint8_t)(n + 1u); sx_msg[4] = (uint8_t)((n + 1u) >> 8); sx_msg[5] = 0;   /* (n <= 600) */
     sx_msg[6] = (uint8_t)code; s = code;
     for (i = 0; i < n; i++) { sx_msg[7 + i] = body[i]; s += body[i]; }
     sx_msg[7 + n] = (uint8_t)~s;
@@ -295,7 +302,62 @@ static void pads_sysex(uint32_t d)
     uint32_t cmd = ota_dec[2], len = d - 7u, k;
     const uint8_t *b = ota_dec + 6;
     uint8_t r[16];
-    if (cmd < 0x70u || cmd > 0x74u) return;
+    if (cmd < 0x70u || cmd > 0x7Au) return;
+    /* the phone's mirror: 0x75 PATTERN {k} -> {k, bars, n, events (6 bytes)}; 0x76 PATTERN SET {k, bars, first, total,
+     * events}; 0x77 PADS {half} -> 32 pads' settings (16 bytes each); 0x78 PADS SET {first, count, settings};
+     * 0x79 SONG -> the song's settings; 0x7A SONG SET {settings} */
+    if (cmd == 0x75u) {
+        static uint8_t q[4 + PT_EV * 6u];
+        uint32_t kk = len ? b[0] % PT_N : 0u, i;
+        const pat_t *pp = &pt[kk];
+        q[0] = (uint8_t)kk; q[1] = pp->bars; q[2] = pp->n; q[3] = 0;
+        for (i = 0; i < pp->n; i++) {
+            uint8_t *e = q + 4 + i * 6u;
+            e[0] = (uint8_t)pp->e[i].tick; e[1] = (uint8_t)(pp->e[i].tick >> 8); e[2] = (uint8_t)pp->e[i].len; e[3] = (uint8_t)(pp->e[i].len >> 8);
+            e[4] = pp->e[i].pad; e[5] = (uint8_t)(pp->e[i].vel & 0x7Fu);
+        }
+        sx_reply(cmd, 0, q, 4u + pp->n * 6u);
+        return;
+    }
+    if (cmd == 0x76u) {
+        uint32_t kk, first, total, cnt, i, f;
+        if (len < 4u) { sx_reply(cmd, 2, 0, 0); return; }
+        kk = b[0] % PT_N; first = b[2]; total = b[3]; cnt = (len - 4u) / 6u;
+        if (total > PT_EV || first + cnt > PT_EV) { sx_reply(cmd, 2, 0, 0); return; }
+        f = irq_save();
+        pt[kk].bars = (uint8_t)(b[1] == 2u || b[1] == 4u ? b[1] : 1u);
+        for (i = 0; i < cnt; i++) {
+            const uint8_t *e = b + 4 + i * 6u;
+            ev_t *d = &pt[kk].e[first + i];
+            d->tick = (uint16_t)(e[0] | e[1] << 8); d->len = (uint16_t)(e[2] | e[3] << 8); d->pad = (uint8_t)(e[4] % PD_N); d->vel = (uint8_t)(e[5] & 0x7Fu);
+            if (d->tick >= pat_ticks(kk)) d->tick = (uint16_t)(d->tick % pat_ticks(kk));
+        }
+        pt[kk].n = (uint8_t)total;
+        irq_restore(f);
+        sx_reply(cmd, 0, 0, 0);
+        return;
+    }
+    if (cmd == 0x77u) {
+        uint32_t h = len ? b[0] & 1u : 0u;
+        sx_reply(cmd, 0, (const uint8_t *)&pd[h * 32u], 32u * sizeof(pad_t));
+        return;
+    }
+    if (cmd == 0x78u) {
+        uint32_t first = len >= 2u ? b[0] : 0u, cnt = len >= 2u ? b[1] : 0u, i;
+        if (first + cnt > PD_N || len < 2u + cnt * sizeof(pad_t)) { sx_reply(cmd, 2, 0, 0); return; }
+        for (i = 0; i < cnt * sizeof(pad_t); i++) ((uint8_t *)&pd[first])[i] = b[2 + i];
+        for (i = first; i < first + cnt; i++) { if (pd[i].end > 1000u) pd[i].end = 1000; if (pd[i].start >= pd[i].end) pd[i].start = 0; if (pd[i].mode >= M_COUNT) pd[i].mode = 0; }
+        sx_reply(cmd, 0, 0, 0);
+        return;
+    }
+    if (cmd == 0x79u) { sx_reply(cmd, 0, (const uint8_t *)&sg, sizeof sg); return; }
+    if (cmd == 0x7Au) {
+        if (len < sizeof sg) { sx_reply(cmd, 2, 0, 0); return; }
+        for (k = 0; k < sizeof sg; k++) ((uint8_t *)&sg)[k] = b[k];
+        if (sg.bpm < 60u || sg.bpm > 220u) sg.bpm = 120;
+        sx_reply(cmd, 0, 0, 0);
+        return;
+    }
     if (cmd == 0x70u) {                            /* INFO: version, playing, pads used, free and whole room */
         uint32_t used = 0, fr = SM_END - SM_DATA - tab_free_at(), cap = SM_END - SM_DATA;
         for (k = 0; k < PD_N; k++) used += sm_src[k] != 0;
