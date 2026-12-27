@@ -36,6 +36,9 @@ enum {
     P_OSCLVL, P_TXTYPE, P_TXMOT, P_TXTONE, P_TXLVL, P_LOOP, P_TSAT, P_TWOB, P_TTONE, P_TDMG,
     /* ROCKET ABYSS: ARP (mode, rate, octaves, gate), PHRASE (length, latch, swing), TEMPO (a setting) */
     P_ARPMODE, P_ARPRATE, P_ARPOCT, P_ARPGATE, P_PHLEN, P_LATCH, P_SWING, P_TEMPO,
+    /* ROCKET PETRI: the culture in the dish (0: ABYSS's oscillators), how it grows, its form, its mutations; CRISIS:
+     * a second culture and the cross between them */
+    P_CULT, P_GROW, P_FORM, P_MUTATE, P_CULT2, P_CROSS,
     P_COUNT
 };
 
@@ -72,6 +75,7 @@ enum {                       /* how a value reads on the screen */
     FMT_ORDER,               /* the FX chain's order "DRV>DLY>REV" */
     FMT_TXTYPE,              /* TEXTURE type names */
     FMT_ARPMODE, FMT_ARPRATE, FMT_BARS, FMT_BPM,   /* ROCKET ABYSS: the arp's and the phrase's */
+    FMT_CULT,                /* ROCKET PETRI: the cultures' names */
 };
 
 typedef struct {
@@ -174,7 +178,17 @@ static const ab_param_t AB_P[P_COUNT] = {
     [P_LATCH] = {"ARP LATCH", "LATCH", 0, 1, 0, FMT_ONOFF, 1},
     [P_SWING] = {"SWING", "SWING", 0, 60, 0, FMT_PCT, 0},
     [P_TEMPO] = {"TEMPO", "TEMPO", 80, 220, 190, FMT_BPM, 1},
+    [P_CULT] = {"CULTURE", "CULTURE", 0, 10, 0, FMT_CULT, 1},
+    [P_GROW] = {"GROW", "GROW", 0, 100, 40, FMT_PCT, 0},
+    [P_FORM] = {"FORM", "FORM", 0, 100, 50, FMT_PCT, 0},
+    [P_MUTATE] = {"MUTATE", "MUTATE", 0, 100, 10, FMT_PCT, 0},
+    [P_CULT2] = {"CRISIS: 2ND CULTURE", "CULTURE 2", 0, 10, 0, FMT_CULT, 1},
+    [P_CROSS] = {"CRISIS: CROSS", "CROSS", 0, 100, 40, FMT_PCT, 0},
 };
+static const char *const AB_CULT_NAME[11] = {"OSCILLATORS", "MOSS", "SPORE", "INDIGO", "BLOOM", "PETAL", "PHYSARUM",
+                                             "PHAGE", "MYCELIUM", "DIATOM", "LUX"};
+static const char *const AB_CULT_BRIEF[11] = {"OSC", "MOSS", "SPORE", "INDIGO", "BLOOM", "PETAL", "PHYSAR", "PHAGE",
+                                              "MYCEL", "DIATOM", "LUX"};
 /* ROCKET ABYSS: the arp's modes and rates (in MIDI clock ticks, 24 a quarter) */
 static const char *const AB_ARP_NAME[7] = {"OFF", "UP", "DOWN", "UP DOWN", "RANDOM", "ORDER", "CHORD"};
 static const char *const AB_RATE_NAME[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};

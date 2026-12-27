@@ -167,6 +167,8 @@ static inline int32_t ab_softclip(int32_t x)
 }
 
 
+#include "abyss_cult.c"                 /* ROCKET PETRI: the cultures */
+
 /* ---------------------------------------------------------------- envelope --- */
 static void ab_env_block(ab_voice_t *v, uint32_t gate, uint32_t trig)
 {
@@ -318,6 +320,8 @@ typedef struct {
     uint32_t sinc, sdiv, ratio[3], w[3], pw, sync;
     int32_t fm, xm, ring, chaos, damp, e0, e1;
     uint32_t ftype;
+    const int32_t *cv;           /* ROCKET PETRI: the culture's block (0: the oscillators) */
+    int32_t cg;                  /* its level (OSC LEVEL), Q15 */
 } ab_vblk_t;
 
 /* the voice's oscillators, mixer, filter and envelope into ab_sum */
@@ -327,6 +331,11 @@ static __attribute__((noinline)) void ab_voice_run(ab_voice_t *v, const ab_vblk_
     for (i = 0; i < n; i++) {
         int32_t s, x, hp = 0, nz = ab_white[i], e, f2, i0, i1, i2;
         uint32_t p0;
+
+        if (c->cv) {                             /* ROCKET PETRI: a culture instead of the oscillators */
+            s = ((c->cv[i] * c->cg) >> 15) + ab_nz[i];
+            goto filter;
+        }
 
         /* the oscillators bend each other through their last outputs */
         i0 = ab_fm(c->inc[0], (((v->o[1] >> 1) * c->fm) >> 14) + (((v->o[2] >> 1) * c->xm) >> 14) +
@@ -355,6 +364,7 @@ static __attribute__((noinline)) void ab_voice_run(ab_voice_t *v, const ab_vblk_
                 v->ph[2] = frac * c->ratio[2];
         }
         s += ab_nz[i];
+    filter:
 
         /* SVF, run twice (2x oversampled for stability at high cutoff); the band-pass state saturates, so high
          * resonance growls instead of exploding */
@@ -654,8 +664,6 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == AB_BLOCK; out: L
             uint32_t note, gate, trig, vel, j;
             int32_t base, tgtp, cut, f_t, res, vg;
             ab_voice_ctl(k, nv, &note, &gate, &trig, &vel);
-            (void)gate;
-            (void)trig;
             for (j = 0; j < D_COUNT; j++)        /* this voice's modulation: its own envelope where it can */
                 vm[j] = gm[j];
             if (AB_VOICE_DEST(edst))
@@ -714,6 +722,19 @@ static void dsp_render(int32_t *out, uint32_t n)        /* n == AB_BLOCK; out: L
             q->e0 = v->vca;
             q->e1 = ((v->env >> 9) * vg) >> 15;
             v->vca = q->e1;
+
+            /* ROCKET PETRI: the culture grows this block (a silent voice's too: it lives on in the dish) */
+            q->cv = 0;
+            if (ab.p[P_CULT]) {
+                static int32_t cvb[AB_NV][AB_BLOCK];
+                uint32_t t = cu_trig_seen[k] != (uint8_t)trig;
+                int32_t form = ab.p[P_FORM] + ((vm[D_FM] * 50) >> 15);   /* (FM as a target: FORM) */
+                cu_trig_seen[k] = (uint8_t)trig;
+                cu_voice(k, (uint32_t)ab.p[P_CULT], (uint32_t)ab.p[P_CULT2], ab.p[P_CROSS], q->inc[0], t,
+                         gate || v->stage, ab.p[P_GROW], form, ab.p[P_MUTATE] + ((chaos * 30) / 100), cvb[k], n);
+                q->cv = cvb[k];
+                q->cg = pct_q15(ab.p[P_OSCLVL]) * 7 / 8;
+            }
         }
 
         /* the noise, shared by the voices */

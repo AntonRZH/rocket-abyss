@@ -7,7 +7,42 @@ typedef struct { int8_t p; int16_t v; } ab_set_t;
 typedef struct { const char *name; ab_set_t set[48]; } ab_preset_t;
 #define END {-1, 0}
 
+#define PETRI_PRESETS \
+    {"MOSS DRONE", { \
+        {P_CULT, 1}, {P_GROW, 45}, {P_FORM, 40}, {P_MUTATE, 20}, {P_ATK, 60}, {P_DEC, 90}, {P_SUS, 80}, {P_REL, 95}, {P_CUTOFF, 95}, {P_RES, 25}, {P_VOICES, 4}, {P_RMIX, 45}, {P_RSIZE, 75}, {P_WET, 20}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"SPORE ARP", { \
+        {P_CULT, 2}, {P_GROW, 80}, {P_FORM, 15}, {P_MUTATE, 15}, {P_ATK, 0}, {P_DEC, 40}, {P_SUS, 20}, {P_REL, 35}, {P_CUTOFF, 100}, {P_RES, 30}, {P_VOICES, 1}, {P_ARPMODE, 1}, {P_ARPRATE, 3}, {P_ARPOCT, 2}, {P_ARPGATE, 45}, {P_WET, 30}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"SPORE GLITCH", { \
+        {P_CULT, 2}, {P_GROW, 100}, {P_FORM, 30}, {P_MUTATE, 60}, {P_ATK, 0}, {P_DEC, 30}, {P_SUS, 0}, {P_REL, 25}, {P_CUTOFF, 110}, {P_DTYPE, X_CRUSH}, {P_DRIVE, 30}, {P_VOICES, 1}, {P_ARPMODE, 4}, {P_ARPRATE, 5}, {P_ARPOCT, 2}, {P_ARPGATE, 30}, {P_WET, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"INDIGO BELLS", { \
+        {P_CULT, 3}, {P_GROW, 30}, {P_FORM, 55}, {P_MUTATE, 40}, {P_ATK, 0}, {P_DEC, 70}, {P_SUS, 20}, {P_REL, 70}, {P_CUTOFF, 120}, {P_VOICES, 4}, {P_RMIX, 35}, {P_WET, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"INDIGO PSY BASS", { \
+        {P_OSC1, -12}, {P_CULT, 3}, {P_GROW, 20}, {P_FORM, 15}, {P_MUTATE, 45}, {P_ATK, 0}, {P_DEC, 35}, {P_SUS, 0}, {P_REL, 25}, {P_CUTOFF, 60}, {P_RES, 30}, {P_ENVF, 50}, {P_VOICES, 1}, {P_DRIVE, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"BLOOM GROWL", { \
+        {P_OSC1, -12}, {P_CULT, 4}, {P_GROW, 40}, {P_FORM, 55}, {P_MUTATE, 10}, {P_ATK, 0}, {P_DEC, 60}, {P_SUS, 70}, {P_REL, 40}, {P_CUTOFF, 70}, {P_RES, 45}, {P_VOICES, 1}, {P_GLIDE, 20}, {P_DTYPE, X_SOFT}, {P_DRIVE, 30}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"PETAL CHOIR", { \
+        {P_CULT, 5}, {P_GROW, 50}, {P_FORM, 45}, {P_MUTATE, 30}, {P_ATK, 80}, {P_DEC, 90}, {P_SUS, 85}, {P_REL, 100}, {P_CUTOFF, 110}, {P_VOICES, 4}, {P_VSPREAD, 20}, {P_RMIX, 55}, {P_RSIZE, 80}, {P_WET, 20}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"PHYSARUM SWARM", { \
+        {P_CULT, 6}, {P_GROW, 30}, {P_FORM, 60}, {P_MUTATE, 70}, {P_ATK, 20}, {P_DEC, 90}, {P_SUS, 80}, {P_REL, 70}, {P_CUTOFF, 95}, {P_RES, 20}, {P_VOICES, 2}, {P_RMIX, 30}, {P_WET, 20}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"PHYSARUM LOCK", { \
+        {P_CULT, 6}, {P_GROW, 0}, {P_FORM, 100}, {P_MUTATE, 40}, {P_ATK, 0}, {P_DEC, 50}, {P_SUS, 60}, {P_REL, 40}, {P_CUTOFF, 85}, {P_RES, 35}, {P_ENVF, 30}, {P_VOICES, 1}, {P_ARPMODE, 3}, {P_ARPRATE, 3}, {P_ARPOCT, 2}, {P_WET, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"PHAGE VOICE", { \
+        {P_CULT, 7}, {P_GROW, 45}, {P_FORM, 55}, {P_MUTATE, 15}, {P_ATK, 10}, {P_DEC, 80}, {P_SUS, 80}, {P_REL, 60}, {P_CUTOFF, 120}, {P_VOICES, 2}, {P_RMIX, 30}, {P_WET, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"MYCELIUM PLUCK", { \
+        {P_CULT, 8}, {P_GROW, 55}, {P_FORM, 30}, {P_MUTATE, 25}, {P_ATK, 0}, {P_DEC, 90}, {P_SUS, 90}, {P_REL, 70}, {P_CUTOFF, 120}, {P_VOICES, 4}, {P_RMIX, 30}, {P_WET, 30}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"DIATOM RAIN", { \
+        {P_CULT, 9}, {P_GROW, 60}, {P_FORM, 45}, {P_MUTATE, 55}, {P_ATK, 0}, {P_DEC, 100}, {P_SUS, 90}, {P_REL, 90}, {P_CUTOFF, 125}, {P_VOICES, 4}, {P_RMIX, 50}, {P_RSIZE, 75}, {P_WET, 30}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"LUX CHAOS LEAD", { \
+        {P_CULT, 10}, {P_GROW, 70}, {P_FORM, 65}, {P_MUTATE, 50}, {P_ATK, 0}, {P_DEC, 70}, {P_SUS, 70}, {P_REL, 40}, {P_CUTOFF, 100}, {P_RES, 25}, {P_GLIDE, 15}, {P_VOICES, 1}, {P_WET, 30}, {P_RMIX, 20}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"CRISIS MOSS+LUX", { \
+        {P_CULT, 1}, {P_CULT2, 10}, {P_CROSS, 75}, {P_GROW, 55}, {P_FORM, 45}, {P_MUTATE, 30}, {P_ATK, 10}, {P_DEC, 80}, {P_SUS, 70}, {P_REL, 60}, {P_CUTOFF, 100}, {P_RES, 30}, {P_VOICES, 2}, {P_RMIX, 30}, {P_WET, 25}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+    {"CRISIS SPORE+PHAGE", { \
+        {P_CULT, 2}, {P_CULT2, 7}, {P_CROSS, 45}, {P_GROW, 75}, {P_FORM, 30}, {P_MUTATE, 25}, {P_ATK, 0}, {P_DEC, 50}, {P_SUS, 40}, {P_REL, 40}, {P_CUTOFF, 110}, {P_VOICES, 1}, {P_ARPMODE, 1}, {P_ARPRATE, 3}, {P_ARPOCT, 2}, {P_WET, 30}, {P_LVL2, 0}, {P_LVL3, 0}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, END}}, \
+
 static const ab_preset_t AB_FACTORY[] = {
+#ifdef ROCKET_PETRI
+    PETRI_PRESETS                          /* ROCKET PETRI: the cultures first */
+#endif
     /* ROCKET ABYSS: the hi-tech sounds first (190 BPM, the delay one stereo line on the tempo); ABYSS's own after */
     {"PSY ROLL BASS", {
         {P_OSC1, -12}, {P_WAVE1, W_SAW}, {P_SUB, 60}, {P_LVL1, 90}, {P_LVL2, 0}, {P_LVL3, 0}, {P_CUTOFF, 38}, {P_RES, 35}, {P_ENVF, 55}, {P_ATK, 0}, {P_DEC, 38}, {P_SUS, 0}, {P_REL, 30}, {P_DTYPE, X_SOFT}, {P_DRIVE, 30}, {P_DTONE, 70}, {P_VOICES, 1}, {P_RMIX, 0}, END}},
@@ -218,6 +253,9 @@ static const ab_preset_t AB_FACTORY[] = {
         {P_OSC2, 0}, {P_OSC3, 0}, {P_DETUNE, 0}, {P_CUTOFF, 127}, {P_RES, 0}, {P_ATK, 0}, {P_SUS, 100}, {P_REL, 30},
         {P_VOICES, 4}, {P_NOISE, 0}, {P_TXLVL, 0}, {P_LOOP, 0}, {P_DRIVE, 0}, {P_WET, 0}, {P_RMIX, 0}, {P_RSHIM, 0},
         {P_TSAT, 0}, {P_TWOB, 0}, {P_TTONE, 0}, {P_TDMG, 0}, END}},
+#ifndef ROCKET_PETRI
+    PETRI_PRESETS                          /* (ROCKET ABYSS: the cultures at the end) */
+#endif
 };
 #define AB_NFACTORY ((uint32_t)(sizeof AB_FACTORY / sizeof AB_FACTORY[0]))
 
