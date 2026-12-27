@@ -151,7 +151,7 @@ def build_tag():
 
 def build_app():
     flags = [*CFLAGS, *HAL_INC, "-Ifirmware/src", "-Ifirmware/dsp", "-Ibuild/gen", f'-DABYSS_ID="{PRODUCT}"',
-             f'-DABYSS_BUILD="{build_tag()}"']
+             f'-DABYSS_BUILD="{build_tag()}"', *os.environ.get("ROCKET_FLAGS", "").split()]   # (ROCKET: -DROCKET_PETRI)
     bsp = FW / "bsp" / "chip"
     tc_all(("cc", "-c", bsp / "crt0.S", "-o", OUT / "crt0.o"),
            ("cc", "-c", bsp / "fm1_vec.S", "-o", OUT / "fm1_vec.o"),
