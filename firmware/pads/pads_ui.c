@@ -440,10 +440,10 @@ static void midi_poll(void)
                 pad_on(d1 - 36u, 0, d2); ui.hit_ms[d1 - 36u] = fm1_ms;
                 if (pd_st.rec && pd_st.playing) (void)rec_add(d1 - 36u, 0, d2);   /* (the phone's pads record too) */
             }
-            else if (ch == 1u) pad_on(ui.sel, (int32_t)d1 - 60, d2);
+            else if (ch == 1u) { if (sg.lmode == L_KEYS) lead_key((int32_t)d1 - 60, 1); else pad_on(ui.sel, (int32_t)d1 - 60, d2); }
         } else if (st == 0x80u || st == 0x90u) {
             if (ch == 0u && d1 >= 36u && d1 < 36u + PD_N) pad_off(d1 - 36u);
-            else if (ch == 1u) pad_off(ui.sel);
+            else if (ch == 1u) { if (sg.lmode == L_KEYS) lead_key((int32_t)d1 - 60, 0); else pad_off(ui.sel); }
         }
     }
 }
