@@ -25,9 +25,12 @@
 /* ------------------------------------------------------------- pages --- */
 /* One topic a page, four parameters on K1..K4. HOME steps through the pages, SELECT turns through them; the left
  * knobs keep one job each everywhere: SELECT the page, ALGORITHM the filter, PRESETS (Milestone 5) the presets */
-enum { PG_OSC1, PG_OSC2, PG_OSC3, PG_NOISE, PG_TEXTURE, PG_CROSS, PG_FILTER, PG_ENV, PG_DRIVE, PG_DLY1, PG_DLY2, PG_DLYS,
-       PG_REVERB, PG_CHAIN, PG_TAPE, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD, PG_VOICE, PG_MIX, PG_OUT, PG_PRESET, PG_MIDI,
-       PG_COUNT };   /* (MIDI: outside the round, EDIT) */
+/* ROCKET ABYSS: the round is the synth for a set: the oscillators, CROSS, FILTER, ENVELOPE, ARP, PHRASE, DRIVE,
+ * DELAY, REVERB, the LFOs, VOICE, MIX, OUTPUT. TEXTURE, DELAY 2, DELAYS, FX CHAIN and TAPE are left out of it (kept,
+ * off in the hi-tech sounds; ABYSS's own sounds still reach them through their values) */
+enum { PG_OSC1, PG_OSC2, PG_OSC3, PG_NOISE, PG_CROSS, PG_FILTER, PG_ENV, PG_ARP, PG_PHRASE, PG_DRIVE, PG_DLY1,
+       PG_REVERB, PG_LFO1, PG_LFO2, PG_RAND, PG_ENVMOD, PG_VOICE, PG_MIX, PG_OUT, PG_PRESET, PG_MIDI,
+       PG_TEXTURE, PG_DLY2, PG_DLYS, PG_CHAIN, PG_TAPE, PG_COUNT };   /* (MIDI: outside the round, EDIT) */
 #define PG_CYCLE PG_PRESET                /* HOME and SELECT go round the pages before this one */
 typedef struct {
     const char *tag;                      /* the page's name, top right */
@@ -45,7 +48,9 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_FILTER] = {"FILTER", {P_CUTOFF, P_RES, P_ENVF, P_FTYPE}, 0},
     [PG_ENV] = {"ENVELOPE", {P_ATK, P_DEC, P_SUS, P_REL}, 0},
     [PG_DRIVE] = {"DRIVE", {P_DTYPE, P_DRIVE, P_DTONE, P_DMIX}, 0},
-    [PG_DLY1] = {"DELAY 1", {P_T1, P_FB1, P_MOD1, P_PAN1}, 0},
+    [PG_DLY1] = {"DELAY", {P_T1, P_FB1, P_WET, P_MOD1}, 0},
+    [PG_ARP] = {"ARP", {P_ARPMODE, P_ARPRATE, P_ARPOCT, P_ARPGATE}, 0},
+    [PG_PHRASE] = {"PHRASE", {P_PHLEN, P_LATCH, P_SWING, P_TEMPO}, 0},
     [PG_DLY2] = {"DELAY 2", {P_T2, P_FB2, P_MOD2, P_PAN2}, 0},
     [PG_DLYS] = {"DELAYS", {P_WET, P_XFB, P_DLTONE, P_DMODE}, 0},
     [PG_REVERB] = {"REVERB", {P_RSIZE, P_RTONE, P_RMOD, P_RMIX}, 0},
@@ -56,7 +61,7 @@ static const page_t PAGES[PG_COUNT] = {
     [PG_RAND] = {"RANDOM", {P_RRATE, P_RDEPTH, P_RSMOOTH, P_RDEST}, 0},
     [PG_ENVMOD] = {"ENV MOD", {P_EDEST, P_EAMT, P_VELS, -1}, 0},
     [PG_VOICE] = {"VOICE", {P_VOICES, P_VSPREAD, P_GLIDE, -1}, 0},
-    [PG_MIX] = {"MIX", {P_OSCLVL, P_NOISE, P_TXLVL, P_LOOP}, 0},
+    [PG_MIX] = {"MIX", {P_OSCLVL, P_NOISE, P_SUB, -1}, 0},
     [PG_OUT] = {"OUTPUT", {P_WIDTH, -1, -1, -1}, 0},
     [PG_MIDI] = {"MIDI", {P_MIDICH, P_BEND, P_CLOCK, P_CCOUT}, 0},
     [PG_PRESET] = {"PRESETS", NONE4, 0},   /* (its own drawing: the sound's name, SAVE TO) */
@@ -211,6 +216,7 @@ static void drone_toggle(uint32_t n)
     ab.dsil = 0;
     ui.vage[k] = ++ui.vclock;
 }
+#include "seq.c"                                 /* ROCKET ABYSS: the arp, the phrase, the tempo */
 static void note_on(uint32_t n)
 {
     uint32_t i, j;
@@ -218,6 +224,15 @@ static void note_on(uint32_t n)
         drone_toggle(n);
         return;
     }
+    if (ab.p[P_ARPMODE]) {                         /* ROCKET: the arp plays what is held */
+        arp_key(n, 1);
+        for (i = j = 0; i < ui.nstack; i++)
+            if (ui.stack[i] != n) ui.stack[j++] = ui.stack[i];
+        ui.nstack = (uint8_t)j;
+        if (ui.nstack < sizeof ui.stack) ui.stack[ui.nstack++] = (uint8_t)n;
+        return;
+    }
+    ph_rec(n, 1);                                  /* (ROCKET: into the phrase, if it is recording) */
     for (i = j = 0; i < ui.nstack; i++)            /* (again: to the top) */
         if (ui.stack[i] != n)
             ui.stack[j++] = ui.stack[i];
@@ -245,6 +260,14 @@ static void note_off(uint32_t n)                /* (sustain pedal down: kept unt
 static void note_release(uint32_t n)
 {
     uint32_t i, j, top = ui.nstack && ui.stack[ui.nstack - 1u] == n;
+    if (ab.p[P_ARPMODE] || sq.nheld) {            /* ROCKET: the arp's keys */
+        for (i = j = 0; i < ui.nstack; i++)
+            if (ui.stack[i] != n) ui.stack[j++] = ui.stack[i];
+        ui.nstack = (uint8_t)j;
+        arp_key(n, 0);
+        if (ab.p[P_ARPMODE]) return;
+    }
+    ph_rec(n, 0);
     for (i = j = 0; i < ui.nstack; i++)
         if (ui.stack[i] != n)
             ui.stack[j++] = ui.stack[i];
@@ -274,6 +297,7 @@ static const uint8_t CC_MAP[][2] = {
     {113, P_RSIZE}, {114, P_RTONE}, {115, P_RMOD}, {116, P_RMIX}, {117, P_RSHIM}, {118, P_FXORDER},
     {35, P_OSCLVL}, {36, P_TXTYPE}, {37, P_TXMOT}, {38, P_TXTONE}, {39, P_TXLVL}, {40, P_LOOP},   /* v1.3 */
     {41, P_TSAT}, {42, P_TWOB}, {43, P_TTONE}, {44, P_TDMG},
+    {12, P_ARPMODE}, {13, P_ARPRATE}, {14, P_ARPOCT}, {15, P_ARPGATE}, {32, P_SWING}, {33, P_LATCH},   /* ROCKET */
 };
 #define CC_N (sizeof CC_MAP / sizeof CC_MAP[0])
 static int32_t cc_param(uint32_t cc)
@@ -304,6 +328,14 @@ static void param_step(int32_t pi, int32_t d)
     const ab_param_t *p = &AB_P[pi];
     int32_t v = ab.p[pi] + d;
     ab.p[pi] = (int16_t)(v < p->min ? p->min : v > p->max ? p->max : v);
+    if (pi == P_T1 || pi == P_FB1 || pi == P_MOD1) {   /* ROCKET: DELAY is one stereo delay: line 2 follows line 1 */
+        ab.p[pi == P_T1 ? P_T2 : pi == P_FB1 ? P_FB2 : P_MOD2] = ab.p[pi];
+        ab.p[P_DMODE] = DM_PARALLEL;
+        ab.p[P_XFB] = 0;
+        if (ab.p[P_PAN1] > -40) ab.p[P_PAN1] = -70;
+        if (ab.p[P_PAN2] < 40) ab.p[P_PAN2] = 70;
+    }
+    if (pi == P_ARPMODE && !ab.p[P_ARPMODE]) arp_stop();   /* (ROCKET: the arp off: its note let go) */
     ui.touched_ms = fm1_ms;
     if (ab_is_setting((uint32_t)pi))
         set_mark();                                /* (MIDI CH, BEND: kept over a power-off) */
@@ -327,8 +359,15 @@ static void button(uint32_t b)
     case BT_LFO:                                   /* LFO 1 -> LFO 2 -> RANDOM -> ENV MOD */
         page_go(ui.page == PG_LFO1 ? PG_LFO2 : ui.page == PG_LFO2 ? PG_RAND : ui.page == PG_RAND ? PG_ENVMOD : PG_LFO1);
         break;
-    case BT_FX:                                    /* DRIVE -> DELAY 1 -> DELAY 2 -> DELAYS -> REVERB -> FX CHAIN -> TAPE */
-        page_go(ui.page >= PG_DRIVE && ui.page < PG_TAPE ? ui.page + 1u : PG_DRIVE);
+    case BT_FX:                                    /* ROCKET: DRIVE -> DELAY -> REVERB */
+        page_go(ui.page == PG_DRIVE ? PG_DLY1 : ui.page == PG_DLY1 ? PG_REVERB : PG_DRIVE);
+        break;
+    case BT_ARP: page_go(ui.page == PG_ARP ? PG_PHRASE : PG_ARP); break;   /* ROCKET: ARP -> PHRASE */
+    case BT_SEQ:                                   /* ROCKET: the arp on and off (its last mode kept) */
+        if (ab.p[P_ARPMODE]) { sq.last_mode = (uint8_t)ab.p[P_ARPMODE]; ab.p[P_ARPMODE] = 0; arp_stop(); }
+        else ab.p[P_ARPMODE] = sq.last_mode ? sq.last_mode : 1;
+        ui.focus[ui.page] = (int8_t)P_ARPMODE;
+        ui.edit_ms = fm1_ms + 1200u;
         break;
     case BT_SAVE:                                  /* PRESETS; on it, SAVE stores the sound in the slot chosen */
         if (ui.page != PG_PRESET) {
@@ -356,14 +395,8 @@ static void button(uint32_t b)
         if (!ab.drone && nvoices() == 1u)
             voice_update(0);
         break;
-    case BT_REC:
-        ui.tap = 1;
-        if (nvoices() > 1u)
-            poly_on(ab.note);
-        else {
-            ab.trig++;
-            voice_update(0);
-        }
+    case BT_REC:                                   /* ROCKET: the PHRASE (a tap on release; held 0.7 s: gone) */
+        sq.rec_ms = fm1_ms ? fm1_ms : 1u;
         break;
     case BT_OCTDN:
     case BT_OCTUP: {
@@ -407,6 +440,7 @@ static void midi_poll(void)
         uint32_t d1 = (pkt >> 16) & 0x7Fu, d2 = pkt >> 24 & 0x7Fu, t = midi_in_ms[mi_r % MQ];
         mi_r++;
         if (((pkt >> 8) & 0xFFu) == 0xF8u) {       /* MIDI clock, 24 a beat: the tempo over the last beat */
+            sq_tick();                             /* (ROCKET: the arp and the phrase on it) */
             ui.ck_ms[ui.ck_n++ & 31u] = t;
             ui.ck_last = t;
             if (ui.ck_n > 24u) {
@@ -420,6 +454,8 @@ static void midi_poll(void)
         }
         if (((pkt >> 8) & 0xFFu) == 0xFAu) {       /* START: the LFOs from the top */
             ab.clk_start++;
+            sq.tk = 0;                             /* (ROCKET: the arp and the phrase from the top too) */
+            sq.step_tk = 0;
             continue;
         }
         if (st < 0x80u || st == 0xF0u || (ab.p[P_MIDICH] && ch != (uint32_t)ab.p[P_MIDICH] - 1u))
@@ -499,13 +535,12 @@ static void ui_poll(void)                      /* keys, buttons, knobs, MIDI: of
     for (i = 0; i < 14u; i++)
         if ((pressed >> i) & 1u)
             button(i);
-    if (((rel >> BT_REC) & 1u) && ui.tap) {
-        ui.tap = 0;
-        if (nvoices() > 1u)
-            poly_off(ab.note);
-        else
-            voice_update(0);
+    if (((rel >> BT_REC) & 1u) && sq.rec_ms) {    /* ROCKET: REC let go: the phrase's next state, or gone */
+        if (fm1_ms - sq.rec_ms >= 700u) ph_clear();
+        else ph_tap();
+        sq.rec_ms = 0;
     }
+    sq_time();                                     /* ROCKET: the tempo's ticks: the arp, the phrase */
     if (nvoices() != ui.nv) {                      /* VOICES changed (a knob, a preset): every voice let go */
         ui.nv = (uint8_t)nvoices();
         poly_all_off();
@@ -514,10 +549,12 @@ static void ui_poll(void)                      /* keys, buttons, knobs, MIDI: of
         if (ui.nv == 1u)
             voice_update(0);
     }
-    if (ab.spq && fm1_ms - ui.ck_last > 600u) {    /* the clock stopped: free running again */
+    if (ui.ck_n && fm1_ms - ui.ck_last > 600u) {   /* the clock stopped: TEMPO again */
         ab.spq = 0;
         ui.ck_n = 0;
     }
+    if (!ui.ck_n)                                  /* ROCKET: no MIDI clock: the LFOs and delays on TEMPO */
+        ab.spq = ab.p[P_CLOCK] ? (uint32_t)AB_FS * 60u / (uint32_t)(ab.p[P_TEMPO] < 40 ? 40 : ab.p[P_TEMPO]) : 0u;
     for (i = 0; i < FM1_NENC; i++) {
         int32_t s = fm1_enc_take(i), pi;
         uint32_t now = fm1_ms, dt;
@@ -593,16 +630,21 @@ static void ui_leds(void)
         [PG_CROSS] = BT_HOME, [PG_FILTER] = BT_EDIT, [PG_ENV] = BT_ENV, [PG_DRIVE] = BT_FX, [PG_DLY1] = BT_FX,
         [PG_DLY2] = BT_FX, [PG_DLYS] = BT_FX, [PG_REVERB] = BT_FX, [PG_CHAIN] = BT_FX, [PG_TAPE] = BT_FX,
         [PG_LFO1] = BT_LFO, [PG_LFO2] = BT_LFO, [PG_RAND] = BT_LFO, [PG_ENVMOD] = BT_LFO, [PG_VOICE] = BT_HOME,
-        [PG_MIX] = BT_HOME, [PG_OUT] = BT_HOME, [PG_PRESET] = BT_SAVE, [PG_MIDI] = BT_EDIT};
+        [PG_MIX] = BT_HOME, [PG_OUT] = BT_HOME, [PG_PRESET] = BT_SAVE, [PG_MIDI] = BT_EDIT,
+        [PG_ARP] = BT_ARP, [PG_PHRASE] = BT_ARP};
     uint32_t i;
     for (i = 0; i < 14u; i++) {
         uint32_t m = LED_DIM;
-        if (i == BT_SCL || i == BT_ARP || i == BT_SEQ)
+        if (i == BT_SCL)
             m = LED_OFF;                           /* (no job in ABYSS) */
+        else if (i == BT_SEQ)
+            m = ab.p[P_ARPMODE] ? LED_ON : LED_DIM;   /* (ROCKET: the arp on) */
+        else if (i == BT_REC)
+            m = ph.st == PH_REC || ph.st == PH_DUB ? LED_ON : ph.st == PH_ARM || ph.st == PH_PLAY ? LED_BREATH : LED_DIM;
         else if (i == BT_SAVE)
             m = ui.page == PG_PRESET ? LED_BREATH : LED_DIM;
         else if (i == PAGE_BTN[ui.page] || (i == BT_PLAY && ab.drone) || (i == BT_GLO && ui.perf) ||
-                 (i == BT_REC && ui.tap) || (i == BT_OCTUP && ui.octave > 0) || (i == BT_OCTDN && ui.octave < 0))
+                 (i == BT_OCTUP && ui.octave > 0) || (i == BT_OCTDN && ui.octave < 0))
             m = LED_ON;
         led_set(i, m);
     }
@@ -721,6 +763,15 @@ static void value_text(int32_t pi, char *num, char *unit, uint32_t brief)
     case FMT_DTYPE: put_s(num, brief ? AB_DTYPE_BRIEF[v] : AB_DTYPE_NAME[v]); break;
     case FMT_DMODE: put_s(num, AB_DMODE_NAME[v]); break;
     case FMT_TXTYPE: put_s(num, brief ? AB_TX_BRIEF[v] : AB_TX_NAME[v]); break;
+    case FMT_ARPMODE: put_s(num, AB_ARP_NAME[v]); break;
+    case FMT_ARPRATE: put_s(num, AB_RATE_NAME[v]); break;
+    case FMT_BARS:                                 /* the phrase's length, and what it is doing */
+        put_u(num, 1u << v);
+        put_s(unit, ph.st == PH_REC ? (brief ? " REC" : " BARS  REC") : ph.st == PH_PLAY ? (brief ? " PLAY" : " BARS  PLAY") :
+                    ph.st == PH_DUB ? (brief ? " DUB" : " BARS  DUB") : ph.st == PH_ARM ? (brief ? " WAIT" : " BARS  WAIT") :
+                    (v ? (brief ? " BARS" : " BARS") : (brief ? " BAR" : " BAR")));
+        break;
+    case FMT_BPM: put_u(num, (uint32_t)v); put_s(unit, ui.ck_n ? (brief ? "EXT" : " BPM EXT") : (brief ? "" : " BPM")); break;
     case FMT_PAN:
         if (!v) { put_s(num, "CENTER"); break; }
         put_u(put_s(num, v < 0 ? "L " : "R "), (uint32_t)(v < 0 ? -v : v));
