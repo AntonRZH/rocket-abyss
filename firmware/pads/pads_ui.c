@@ -34,8 +34,8 @@ static const uint8_t BK[11] = {1, 3, 6, 8, 10, 13, 15, 18, 20, 22, 25};         
 enum { PG_PAD, PG_TRIM, PG_PLAY, PG_FX, PG_SONG, PG_KEYS, PG_COUNT };
 static const char *const PG_NAME[PG_COUNT] = {"PAD", "TRIM", "PLAY", "FX", "SONG", "KEYS"};
 
-static const char *const SCALE_NAME[9] = {"CHROMATIC", "MAJOR", "MINOR", "DORIAN", "PHRYGIAN", "MIXOLYD",
-                                          "HARM MIN", "PENTA MAJ", "PENTA MIN"};
+static const char *const SCALE_NAME[9] = {"CHROM", "MAJOR", "MINOR", "DORIAN", "PHRYG", "MIXO",
+                                          "HARM", "PENT+", "PENT-"};
 static const uint8_t SCALE_LEN[9] = {12, 7, 7, 7, 7, 7, 7, 5, 5};
 static const uint8_t SCALE[9][12] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}, {0, 2, 4, 5, 7, 9, 11}, {0, 2, 3, 5, 7, 8, 10},
                                      {0, 2, 3, 5, 7, 9, 10}, {0, 1, 3, 5, 7, 8, 10}, {0, 2, 4, 5, 7, 9, 10},
@@ -120,7 +120,7 @@ static const char *pv_label(uint32_t pg, uint32_t k)
 {
     static const char *const L[24] = {"VOLUME", "PITCH", "PAN", "FILTER", "START", "END", "ATTACK", "RELEASE",
                                       "MODE", "REVERSE", "CHOKE", "FINE", "EFFECT", "", "", "ON", "TEMPO", "SWING",
-                                      "QUANTIZE", "BARS", "KEYS", "SCALE", "TRANSPOSE", "METRONOME"};
+                                      "QUANT", "BARS", "KEYS", "SCALE", "TRANSP", "METRO"};
     if (pg == PG_FX && k == 1u) return FX_A[ui.fxsel];
     if (pg == PG_FX && k == 2u) return FX_B[ui.fxsel];
     return L[pg * 4u + k];
@@ -440,6 +440,15 @@ static void cell(int32_t x, int32_t y, int32_t w, int32_t h, uint16_t bg, uint16
     gfx_text(x + 4, y + h - 17, &F_LABEL, t, C_INK);
 }
 static const char *pad_name(uint32_t p);           /* pads_store.c */
+static void text_fit(int32_t x, int32_t y, const ab_font_t *f, const char *s, int32_t w, uint16_t c)   /* cut to w */
+{
+    char t[24];
+    uint32_t n = 0;
+    while (s[n] && n < sizeof t - 1u) { t[n] = s[n]; n++; }
+    t[n] = 0;
+    while (n && gfx_text_w(f, t) > w) t[--n] = 0;
+    gfx_text(x, y, f, t, c);
+}
 static void draw(void)
 {
     char b[32], *q;
@@ -481,14 +490,14 @@ static void draw(void)
     /* the page: its four values */
     gfx_fill(6, 178, 228, 1, C_RULE);
     q = put_s(b, PG_NAME[ui.page]);
-    if (ui.page != PG_FX && ui.page != PG_SONG && ui.page != PG_KEYS) { q = put_s(q, "  PAD "); *q++ = (char)('A' + ui.sel / 16u); put_u(q, ui.sel % 16u + 1u); }
+    if (ui.page != PG_FX && ui.page != PG_SONG && ui.page != PG_KEYS) { q = put_s(q, "  "); *q++ = (char)('A' + ui.sel / 16u); put_u(q, ui.sel % 16u + 1u); }
     gfx_text(8, 181, &F_LABEL, b, C_CYN);
     for (k = 0; k < 4u; k++) {
         char v[16];
         int32_t x = 6 + (int32_t)k * 58;
-        gfx_text(x + 2, 199, &F_LABEL, pv_label(ui.page, k), C_DIM);
+        text_fit(x + 2, 199, &F_LABEL, pv_label(ui.page, k), 54, C_DIM);
         pv_text(ui.page, k, v);
-        gfx_text(x + 2, 215, gfx_text_w(&F_VAL, v) <= 56 ? &F_VAL : &F_LABEL, v, C_INK);
+        text_fit(x + 2, 215, gfx_text_w(&F_VAL, v) <= 54 ? &F_VAL : &F_LABEL, v, 54, C_INK);
     }
     if (ui.msg_ms && (int32_t)(ui.msg_ms - now) > 0) {
         int32_t w = gfx_text_w(&F_MID, ui.msg);

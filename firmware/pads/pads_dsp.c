@@ -36,9 +36,9 @@ enum { FX_CRUSH, FX_PITCH, FX_COMB, FX_RING, FX_REVERB, FX_STUTTER, FX_GATE, FX_
 static const char *const FX_NAME[FX_COUNT] = {"CRUSH", "PITCH", "COMB", "RING", "REVERB", "STUTTER", "GATE", "HI PASS",
                                               "LO PASS", "CUTTER", "REVERSE", "DUB DLY", "TEMPO DLY", "FLANGER", "DIRT", "COMP"};
 static const char *const FX_A[FX_COUNT] = {"BITS", "SHIFT", "FREQ", "FREQ", "SIZE", "LENGTH", "RATE", "CUTOFF", "CUTOFF",
-                                           "CHANCE", "LENGTH", "TIME", "DIVISION", "RATE", "DRIVE", "AMOUNT"};
-static const char *const FX_B[FX_COUNT] = {"RATE", "MIX", "FEEDBACK", "MIX", "MIX", "MIX", "DEPTH", "RES", "RES",
-                                           "DIVISION", "MIX", "FEEDBACK", "FEEDBACK", "DEPTH", "TONE", "MIX"};
+                                           "CHANCE", "LENGTH", "TIME", "DIV", "RATE", "DRIVE", "AMOUNT"};
+static const char *const FX_B[FX_COUNT] = {"RATE", "MIX", "FDBK", "MIX", "MIX", "MIX", "DEPTH", "RES", "RES",
+                                           "DIV", "MIX", "FDBK", "FDBK", "DEPTH", "TONE", "MIX"};
 
 typedef struct {                          /* the song's settings (saved with the pads) */
     uint8_t bpm, swing, quant, metro;     /* 60..220, 0..75 %, 0 OFF 1 1/16 2 1/8 3 1/16T 4 1/32, 0/1 */
