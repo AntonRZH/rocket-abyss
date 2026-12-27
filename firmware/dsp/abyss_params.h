@@ -34,6 +34,8 @@ enum {
     P_RSIZE, P_RTONE, P_RMOD, P_RMIX, P_RSHIM, P_FXORDER, P_CCOUT,
     /* v1.3: MIX (OSC level; NOISE is P_NOISE), TEXTURE, LOOP, MASTER TAPE */
     P_OSCLVL, P_TXTYPE, P_TXMOT, P_TXTONE, P_TXLVL, P_LOOP, P_TSAT, P_TWOB, P_TTONE, P_TDMG,
+    /* ROCKET ABYSS: ARP (mode, rate, octaves, gate), PHRASE (length, latch, swing), TEMPO (a setting) */
+    P_ARPMODE, P_ARPRATE, P_ARPOCT, P_ARPGATE, P_PHLEN, P_LATCH, P_SWING, P_TEMPO,
     P_COUNT
 };
 
@@ -69,6 +71,7 @@ enum {                       /* how a value reads on the screen */
     FMT_RTONE,               /* 0..100 -> the reverb's damping "3.2 kHz"; 100 "OPEN" */
     FMT_ORDER,               /* the FX chain's order "DRV>DLY>REV" */
     FMT_TXTYPE,              /* TEXTURE type names */
+    FMT_ARPMODE, FMT_ARPRATE, FMT_BARS, FMT_BPM,   /* ROCKET ABYSS: the arp's and the phrase's */
 };
 
 typedef struct {
@@ -145,7 +148,7 @@ static const ab_param_t AB_P[P_COUNT] = {
     [P_VOICES] = {"VOICES", "VOICES", 1, 4, 1, FMT_VOICES, 1},
     [P_VSPREAD] = {"VOICE SPREAD", "SPREAD", 0, 100, 0, FMT_CENT, 0},
     [P_GLIDE] = {"GLIDE", "GLIDE", 0, 100, 0, FMT_PCT, 0},
-    [P_CLOCK] = {"MIDI CLOCK SYNC", "CLOCK", 0, 1, 0, FMT_ONOFF, 1},
+    [P_CLOCK] = {"CLOCK SYNC", "CLOCK", 0, 1, 1, FMT_ONOFF, 1},   /* (ROCKET: on: the LFOs and delays on TEMPO or MIDI clock) */
     [P_RSIZE] = {"REVERB SIZE", "SIZE", 0, 100, 60, FMT_RSIZE, 0},
     [P_RTONE] = {"REVERB TONE", "TONE", 0, 100, 55, FMT_RTONE, 0},
     [P_RMOD] = {"REVERB MOD", "MOD", 0, 100, 30, FMT_PCT, 0},
@@ -163,7 +166,19 @@ static const ab_param_t AB_P[P_COUNT] = {
     [P_TWOB] = {"TAPE WOBBLE", "WOBBLE", 0, 100, 0, FMT_PCT, 0},
     [P_TTONE] = {"TAPE WEAR", "WEAR", 0, 100, 0, FMT_PCT, 0},
     [P_TDMG] = {"TAPE DAMAGE", "DAMAGE", 0, 100, 0, FMT_PCT, 0},
+    [P_ARPMODE] = {"ARP MODE", "MODE", 0, 6, 0, FMT_ARPMODE, 1},
+    [P_ARPRATE] = {"ARP RATE", "RATE", 0, 5, 3, FMT_ARPRATE, 1},
+    [P_ARPOCT] = {"ARP OCTAVES", "OCTAVES", 1, 4, 1, FMT_SEMI, 1},
+    [P_ARPGATE] = {"ARP GATE", "GATE", 5, 100, 50, FMT_PCT, 0},
+    [P_PHLEN] = {"PHRASE LENGTH", "LENGTH", 0, 3, 1, FMT_BARS, 1},
+    [P_LATCH] = {"ARP LATCH", "LATCH", 0, 1, 0, FMT_ONOFF, 1},
+    [P_SWING] = {"SWING", "SWING", 0, 60, 0, FMT_PCT, 0},
+    [P_TEMPO] = {"TEMPO", "TEMPO", 80, 220, 190, FMT_BPM, 1},
 };
+/* ROCKET ABYSS: the arp's modes and rates (in MIDI clock ticks, 24 a quarter) */
+static const char *const AB_ARP_NAME[7] = {"OFF", "UP", "DOWN", "UP DOWN", "RANDOM", "ORDER", "CHORD"};
+static const char *const AB_RATE_NAME[6] = {"1/4", "1/8", "1/8T", "1/16", "1/16T", "1/32"};
+static const uint8_t AB_RATE_TK[6] = {24, 12, 8, 6, 4, 3};
 
 /* MIDI CLOCK SYNC: the knob's divisions, in 1/96 of a quarter note. LFO and RANDOM rates (slow .. fast), delay
  * times (short .. long) */
@@ -202,4 +217,4 @@ static const char *const AB_TX_NAME[TX_COUNT] = {"FEEDBACK", "SHRED", "HOWL", "H
 static const char *const AB_TX_BRIEF[TX_COUNT] = {"FDBK", "SHRED", "HOWL", "HUM", "CABLE", "STATIC", "SCRAPE", "MOTOR"};
 
 /* settings, not sound: a preset load leaves them as they are */
-static int ab_is_setting(uint32_t i) { return i == P_MIDICH || i == P_BEND || i == P_CLOCK || i == P_CCOUT; }
+static int ab_is_setting(uint32_t i) { return i == P_MIDICH || i == P_BEND || i == P_CLOCK || i == P_CCOUT || i == P_TEMPO; }

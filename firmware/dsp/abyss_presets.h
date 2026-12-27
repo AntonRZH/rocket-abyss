@@ -8,6 +8,27 @@ typedef struct { const char *name; ab_set_t set[48]; } ab_preset_t;
 #define END {-1, 0}
 
 static const ab_preset_t AB_FACTORY[] = {
+    /* ROCKET ABYSS: the hi-tech sounds first (190 BPM, the delay one stereo line on the tempo); ABYSS's own after */
+    {"PSY ROLL BASS", {
+        {P_OSC1, -12}, {P_WAVE1, W_SAW}, {P_SUB, 60}, {P_LVL1, 90}, {P_LVL2, 0}, {P_LVL3, 0}, {P_CUTOFF, 38}, {P_RES, 35}, {P_ENVF, 55}, {P_ATK, 0}, {P_DEC, 38}, {P_SUS, 0}, {P_REL, 30}, {P_DTYPE, X_SOFT}, {P_DRIVE, 30}, {P_DTONE, 70}, {P_VOICES, 1}, {P_RMIX, 0}, END}},
+    {"ACID SQUELCH", {
+        {P_WAVE1, W_SAW}, {P_LVL1, 90}, {P_LVL2, 0}, {P_LVL3, 0}, {P_CUTOFF, 30}, {P_RES, 88}, {P_ENVF, 75}, {P_ATK, 0}, {P_DEC, 45}, {P_SUS, 10}, {P_REL, 35}, {P_DTYPE, X_FUZZ}, {P_DRIVE, 55}, {P_DTONE, 70}, {P_GLIDE, 25}, {P_VOICES, 1}, {P_ARPMODE, 1}, {P_ARPRATE, 3}, {P_ARPOCT, 2}, {P_ARPGATE, 45}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 40}, {P_FB2, 40}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 25}, {P_RMIX, 15}, END}},
+    {"FM ZAP", {
+        {P_WAVE1, W_SINE}, {P_OSC2, 19}, {P_WAVE2, W_SINE}, {P_LVL1, 95}, {P_LVL2, 0}, {P_LVL3, 0}, {P_FM, 80}, {P_EDEST, D_PITCH}, {P_EAMT, 80}, {P_ATK, 0}, {P_DEC, 30}, {P_SUS, 0}, {P_REL, 25}, {P_CUTOFF, 120}, {P_VOICES, 1}, {P_ARPMODE, 4}, {P_ARPRATE, 3}, {P_ARPOCT, 3}, {P_ARPGATE, 30}, {P_DMODE, DM_PARALLEL}, {P_T1, 50}, {P_T2, 50}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 30}, {P_RMIX, 15}, END}},
+    {"LASER LEAD", {
+        {P_SYNC, S_2}, {P_OSC2, 7}, {P_WAVE2, W_SAW}, {P_LVL1, 30}, {P_LVL2, 90}, {P_LVL3, 0}, {P_EDEST, D_OSC2}, {P_EAMT, 70}, {P_ATK, 0}, {P_DEC, 60}, {P_SUS, 60}, {P_REL, 50}, {P_CUTOFF, 100}, {P_RES, 30}, {P_GLIDE, 20}, {P_VOICES, 1}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 50}, {P_FB2, 50}, {P_MOD1, 15}, {P_MOD2, 15}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 35}, {P_RMIX, 25}, END}},
+    {"GURGLE", {
+        {P_WAVE1, W_SAW}, {P_OSC2, 12}, {P_WAVE2, W_SQR}, {P_LVL1, 80}, {P_LVL2, 60}, {P_LVL3, 0}, {P_FTYPE, F_BP}, {P_CUTOFF, 70}, {P_RES, 80}, {P_RRATE, 110}, {P_RDEPTH, 70}, {P_RSMOOTH, 30}, {P_RDEST, D_CUTOFF}, {P_ATK, 0}, {P_DEC, 50}, {P_SUS, 50}, {P_REL, 40}, {P_VOICES, 1}, {P_ARPMODE, 3}, {P_ARPRATE, 5}, {P_ARPOCT, 2}, {P_ARPGATE, 60}, {P_DMODE, DM_PARALLEL}, {P_T1, 50}, {P_T2, 50}, {P_FB1, 30}, {P_FB2, 30}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 20}, END}},
+    {"HOOVER", {
+        {P_WAVE1, W_SAW}, {P_OSC2, -12}, {P_WAVE2, W_SAW}, {P_OSC3, 12}, {P_WAVE3, W_SAW}, {P_DETUNE, 40}, {P_LVL1, 80}, {P_LVL2, 70}, {P_LVL3, 50}, {P_GLIDE, 45}, {P_L2RATE, 60}, {P_L2DEPTH, 6}, {P_L2WAVE, LW_SINE}, {P_L2DEST, D_PITCH}, {P_CUTOFF, 90}, {P_RES, 20}, {P_DRIVE, 25}, {P_ATK, 5}, {P_DEC, 90}, {P_SUS, 80}, {P_REL, 60}, {P_VOICES, 1}, {P_RMIX, 30}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 35}, {P_FB2, 35}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 20}, END}},
+    {"BUBBLE ARP", {
+        {P_WAVE1, W_SQR}, {P_PW, 25}, {P_LVL1, 90}, {P_LVL2, 0}, {P_LVL3, 0}, {P_CUTOFF, 55}, {P_RES, 60}, {P_L1RATE, 64}, {P_L1DEPTH, 60}, {P_L1WAVE, LW_TRI}, {P_L1DEST, D_CUTOFF}, {P_ENVF, 40}, {P_ATK, 0}, {P_DEC, 35}, {P_SUS, 0}, {P_REL, 30}, {P_VOICES, 1}, {P_ARPMODE, 1}, {P_ARPRATE, 3}, {P_ARPOCT, 2}, {P_ARPGATE, 35}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 45}, {P_FB2, 45}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 30}, END}},
+    {"GLITCH SPLASH", {
+        {P_WAVE1, W_SQR}, {P_CHAOS, 40}, {P_NOISE, 30}, {P_NTYPE, N_DIGI}, {P_FM, 50}, {P_LVL2, 0}, {P_LVL3, 0}, {P_RRATE, 100}, {P_RDEPTH, 80}, {P_RSMOOTH, 0}, {P_RDEST, D_FM}, {P_DTYPE, X_CRUSH}, {P_DRIVE, 40}, {P_ATK, 0}, {P_DEC, 30}, {P_SUS, 0}, {P_REL, 30}, {P_VOICES, 1}, {P_ARPMODE, 4}, {P_ARPRATE, 5}, {P_ARPOCT, 2}, {P_ARPGATE, 25}, {P_DMODE, DM_PARALLEL}, {P_T1, 50}, {P_T2, 50}, {P_FB1, 40}, {P_FB2, 40}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 30}, END}},
+    {"SPACE PAD", {
+        {P_WAVE1, W_SAW}, {P_OSC2, 7}, {P_WAVE2, W_SAW}, {P_DETUNE, 30}, {P_LVL3, 0}, {P_ATK, 90}, {P_DEC, 100}, {P_SUS, 80}, {P_REL, 105}, {P_CUTOFF, 70}, {P_RES, 20}, {P_L1RATE, 24}, {P_L1DEPTH, 30}, {P_L1DEST, D_CUTOFF}, {P_RSIZE, 85}, {P_RMIX, 70}, {P_VOICES, 4}, {P_VSPREAD, 30}, {P_DMODE, DM_PARALLEL}, {P_T1, 96}, {P_T2, 96}, {P_FB1, 40}, {P_FB2, 40}, {P_MOD1, 25}, {P_MOD2, 25}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 35}, END}},
+    {"PSY STAB", {
+        {P_WAVE1, W_SQR}, {P_OSC2, 12}, {P_WAVE2, W_SINE}, {P_RING, 50}, {P_LVL3, 0}, {P_ATK, 0}, {P_DEC, 40}, {P_SUS, 0}, {P_REL, 40}, {P_CUTOFF, 95}, {P_RES, 40}, {P_ENVF, 40}, {P_VOICES, 4}, {P_ARPMODE, 6}, {P_ARPRATE, 1}, {P_ARPGATE, 30}, {P_DMODE, DM_PARALLEL}, {P_T1, 70}, {P_T2, 70}, {P_FB1, 55}, {P_FB2, 55}, {P_MOD1, 8}, {P_MOD2, 8}, {P_PAN1, -70}, {P_PAN2, 70}, {P_WET, 40}, {P_RMIX, 30}, END}},
     {"INDUSTRIAL DRONE", {
         {P_OSC1, -12}, {P_WAVE1, W_SAW}, {P_OSC2, 7}, {P_WAVE2, W_SQR}, {P_OSC3, -12}, {P_WAVE3, W_SAW},
         {P_DETUNE, 18}, {P_SUB, 60}, {P_NOISE, 25}, {P_NTYPE, N_BROWN}, {P_CUTOFF, 72}, {P_RES, 55},
