@@ -950,5 +950,5 @@ static void vis_intro(uint32_t tm, const char *build)
             gfx_fill(x * 6 + 1, y * 6 + 1, 4, 4, COL[c]);   /* a stitch: a cross of two strokes would be finer; a square reads */
             if (c != 3) { gfx_fill(x * 6, y * 6 + 2, 6, 1, COL[c]); gfx_fill(x * 6 + 2, y * 6, 1, 6, COL[c]); }
         }
-    gfx_text((240 - gfx_text_w(&F_LABEL, build)) / 2, 226, &F_LABEL, build, RGB(0x40, 0x40, 0x48));
+    (void)build;                                     /* (no words: the build's tag is on the screen before it) */
 }

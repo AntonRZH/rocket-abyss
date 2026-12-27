@@ -20,6 +20,7 @@ typedef struct { int16_t x, y, vx, vy; uint8_t r, sp, life, dying, inf, age; } c
 static cell_t cl[CL_N];
 static uint32_t cl_t, cl_rng = 0x9E3779B9u, cl_seen_cult = 99;
 static int32_t cl_rs16(void);
+static uint32_t isqrt_(uint32_t v) { uint32_t r = 0, b = 1u << 30; while (b > v) b >>= 2; while (b) { if (v >= r + b) { v -= r + b; r = (r >> 1) + b; } else r >>= 1; b >>= 2; } return r; }
 static uint32_t cl_rand(void) { uint32_t x = cl_rng; x ^= x << 13; x ^= x >> 17; x ^= x << 5; return cl_rng = x; }
 static const uint16_t SPC[4] = {C_MAG, C_CYN, C_WHT, C_VIO};   /* the species' colours (the build's palette) */
 
@@ -100,9 +101,9 @@ static void cl_step(int32_t lvl)
             if (j == i || !cl[j].life) continue;
             dx = cl[j].x - c->x; dy = cl[j].y - c->y; dd = dx * dx + dy * dy;
             if (dd < nd) { nd = dd; nx = dx; ny = dy; }
-            if (dd < 70 * 70) { fx -= dx / 6; fy -= dy / 6; }
+            if (dd < 130 * 130) { int32_t push = 130 - (int32_t)isqrt_(dd); fx -= dx * push / 260; fy -= dy * push / 260; }   /* (a cell's room) */
         }
-        if (nd < (1 << 30)) { fx += nx * form / 900; fy += ny * form / 900; }
+        if (nd > 160 * 160 && nd < (1 << 30)) { fx += nx * form / 2500; fy += ny * form / 2500; }   /* FORM: towards the others */
         switch (cult) {
         case 2: c->x = (int16_t)((c->x + 64) / 128 * 128); c->y = (int16_t)((c->y + 64) / 128 * 128); break;   /* SPORE: the grid */
         case 3: fx += cl_rs16() / 600; fy += cl_rs16() / 600; break;                                         /* INDIGO: wander */
@@ -116,7 +117,7 @@ static void cl_step(int32_t lvl)
         if (cult != 2) { c->x = (int16_t)(c->x + c->vx); c->y = (int16_t)(c->y + c->vy); }
         d = (c->x * c->x + c->y * c->y) / 1000;        /* the membrane: back inside */
         if (d > membrane * membrane / 1000) { c->x = (int16_t)(c->x * 95 / 100); c->y = (int16_t)(c->y * 95 / 100); }
-        c->r = (uint8_t)(2 + (c->age < 30 ? c->age / 10 : 3) + (c->sp == 3));
+        c->r = (uint8_t)(2 + (c->age < 30 ? c->age / 15 : 2) + (c->sp == 3));
     }
 }
 static int32_t cl_rs16(void) { return (int32_t)(cl_rand() >> 16) - 32768; }
@@ -152,7 +153,7 @@ static void art_colony(const rect_t *r, uint32_t t, int32_t lvl)
     }
     for (i = 0; i < CL_N; i++) {                       /* the cells */
         const cell_t *c = &cl[i];
-        int32_t x = cx + c->x * R / 1000, y = cy + c->y * R / 1000, rad = c->r * (c->dying ? c->life : 255) / 255 + (lvl > 100);
+        int32_t x = cx + c->x * R / 1000, y = cy + c->y * R / 1000, rad = c->r * (c->dying ? c->life : 255) / 255 + (lvl > 160);
         uint32_t a = c->dying ? (uint32_t)c->life / 20u : 12u;
         uint16_t col = c->inf ? C_MAG : SPC[c->sp];
         if (!c->life) continue;
@@ -161,10 +162,12 @@ static void art_colony(const rect_t *r, uint32_t t, int32_t lvl)
             vline(x - rad, y, x + rad, y, col, a / 2);
         } else if (cult == 2) {
             gfx_fill(x - rad, y - rad, rad * 2, rad * 2, col);
-        } else {
-            disc(x, y, rad, col, a);
-            vpix(x, y, C_BG, 16);                       /* the nucleus */
-            if (c->age < 8) gfx_ellipse(x, y, rad + 2, rad + 1, 8, 0, col, VA(6));   /* (just divided) */
+        } else {                                    /* a cell: thin body, a wall, a nucleus; rods for some */
+            int32_t rod = cult == 3 || cult == 7 || cult == 1, ang = rod ? (int32_t)(((uint32_t)(c->vx * 7 + c->vy * 13 + i * 64)) & 1023u) : 0;
+            disc(x, y, rad - 1 > 0 ? rad - 1 : 1, col, a / 3);
+            gfx_ellipse(x, y, rad + rod * 2, rad - rod, 12, (uint32_t)ang, col, VA(a));
+            vpix(x, y, C_WHT, a);
+            if (c->age < 8) gfx_ellipse(x, y, rad + 3, rad + 2, 10, 0, col, VA(5));   /* (just divided) */
         }
         if (ab.p[P_DRIVE] > 30 && (cl_t + (uint32_t)i) % 5u == 0u)                    /* ACID: burnt edges */
             gfx_ellipse(x, y, rad + 1, rad + 1, 8, 0, C_MAG, VA(ab.p[P_DRIVE] / 8));
@@ -186,13 +189,13 @@ static void art_colony(const rect_t *r, uint32_t t, int32_t lvl)
 static struct { uint8_t trig[AB_NV], last; uint32_t born[AB_NV]; struct { uint8_t from, to; uint32_t t0; } w[8]; uint8_t nw; } lab;
 static void art_lab(const rect_t *r, uint32_t t, int32_t lvl)
 {
-    int32_t k, n = (int32_t)nvoices(), cx[4], cy[4], R = (r->w < r->h ? r->w : r->h) / 5;
+    int32_t k, n = (int32_t)nvoices(), cx[4], cy[4], R = (r->w < r->h ? r->w : r->h) * 18 / 100;
     (void)t;
     if (n < 2) n = 4;                                   /* (MONO: the four dishes still, the note moving round) */
     for (k = 0; k < 4; k++) {
         int32_t a = k * 256 + 128;
-        cx[k] = r->x + r->w / 2 + ((cs(a) * (r->w * 28 / 100)) >> 15);
-        cy[k] = r->y + r->h / 2 + ((sn(a) * (r->h * 28 / 100)) >> 15);
+        cx[k] = r->x + r->w / 2 + ((cs(a) * (r->w * 31 / 100)) >> 15);
+        cy[k] = r->y + r->h / 2 + ((sn(a) * (r->h * 31 / 100)) >> 15);
     }
     for (k = 0; k < (int32_t)AB_NV && k < 4; k++) {
         uint32_t tr = nvoices() > 1u ? ab.vtrig[k] : ab.trig;

@@ -54,6 +54,7 @@
 #define AB_POOL __attribute__((section(".pool")))   /* the delay lines: the big zeroed RAM */
 #ifdef ROCKET_PADS                             /* ROCKET PADS: the sampler instead of the synth */
 #define PD_POOL AB_POOL
+#define PD_OUT(pkt) midi_out_event(pkt)       /* (to FM1 Pocket over USB) */
 #include "../pads/pads_dsp.c"
 #include "../pads/pads_ui.c"
 #define ab pd_st
