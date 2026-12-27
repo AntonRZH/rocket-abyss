@@ -23,7 +23,9 @@
 #endif
 #define FELUCCA_ID ABYSS_ID                   /* the identity the installer sees (== the package's) */
 #define FELUCCA_USB_MANUFACTURER "ABYSS"
-#ifdef ROCKET_PETRI
+#ifdef ROCKET_PADS
+#define FELUCCA_USB_PRODUCT "PADS FM-1"
+#elif defined(ROCKET_PETRI)
 #define FELUCCA_USB_PRODUCT "PETRI FM-1"
 #else
 #define FELUCCA_USB_PRODUCT "ABYSS FM-1"
@@ -50,10 +52,17 @@
 #include "abyss_tables.h"
 #include "abyss_fonts.h"
 #define AB_POOL __attribute__((section(".pool")))   /* the delay lines: the big zeroed RAM */
+#ifdef ROCKET_PADS                             /* ROCKET PADS: the sampler instead of the synth */
+#define PD_POOL AB_POOL
+#include "../pads/pads_dsp.c"
+#include "../pads/pads_ui.c"
+#define ab pd_st
+#else
 #include "../dsp/abyss_dsp.c"
 #include "../dsp/abyss_presets.h"
 #include "gfx.c"
 #include "ui.c"
+#endif
 
 extern uint32_t _data_start[], _data_end[], _data_load[], _bss_start[], _bss_end[];
 extern uint32_t _rt_start[], _rt_end[], _rt_load[], _pool_start[], _pool_end[];
@@ -209,7 +218,11 @@ static void audio_quiet(void)
 {
     uint32_t t0 = fm1_ms, h;
     ab.quiet = 1;
+#ifdef ROCKET_PADS
+    while (pd_st.outg && fm1_ms - t0 < 60u)
+#else
     while (st.outg && fm1_ms - t0 < 60u)
+#endif
         fm1_wdt_feed();
     h = audio_halves;
     while (audio_halves - h < 2u && fm1_ms - t0 < 80u)
@@ -223,7 +236,11 @@ static void audio_silence(void)                /* (interrupts off) the DMA would
     for (i = 0; i < 2u * HALF_WORDS; i++)
         abuf[i] = 0;
 }
+#ifdef ROCKET_PADS
+#include "../pads/pads_store.c"
+#else
 #include "presets.c"
+#endif
 
 /* ---------------------------------------------------------------- boot log (diagnostic) --- */
 /* Each start appends a few bytes to one flash sector (0xF2000, felucca-bsp's FL_XDATA1): how far it got. A flash
@@ -428,12 +445,14 @@ static void erase_screen(void)
     if (b == (1u << BT_SAVE)) {
         int rc = store_erase_all();
         gfx_text(MX, 100, &F_LABEL, rc ? "NOT ERASED" : "ERASED", rc ? C_DIM : C_ACC);
+#ifndef ROCKET_PADS
         if (!rc) {
             gfx_text(MX, 125, &F_LABEL, "BACK TO PRESET 1", C_INK);
             ui.pr_cur = 0;
             ui.pr_edited = 0;
             pr_apply(pr_entry(0));
         }
+#endif
     } else {
         gfx_text(MX, 100, &F_LABEL, "NOTHING ERASED", C_DIM);
     }
@@ -492,6 +511,10 @@ static void app_main(void)
     boot_mark(1);
     dsp_init();
     ui_init();
+#ifdef ROCKET_PADS
+    if (flash_ok)
+        pads_boot();                           /* the samples' table (the kit made at the first start), the pads */
+#else
     pr_boot();                                 /* the user slots from flash */
     {                                          /* the sound last chosen (else factory 1), MIDI CH and BEND */
         uint32_t e = set_boot(), i;
@@ -502,6 +525,7 @@ static void app_main(void)
         pr_apply(pr_entry(ui.pr_cur));
     }
     ui.focus[PG_OSC1] = FOCUS_PRESET;          /* (the screen opens on the sound's name) */
+#endif
     boot_mark(2);
     fm1_input_init();
     fm1_adc_init();
@@ -561,7 +585,15 @@ static void app_main(void)
             usb_detach();
             fm1_enter_uboot();
         }
+#ifdef ROCKET_PADS
+        {
+            uint32_t d = ota_service();        /* the phone's sounds come in the installer's framing */
+            if (d)
+                pads_sysex(d);
+        }
+#else
         ota_service();
+#endif
         if (usb.ota_req) {
             usb.ota_req = 0;
             if (flash_ok)
@@ -585,7 +617,9 @@ static void app_main(void)
             blog_flush();                      /* the start's one flash write */
         }
         ui_poll();
+#ifndef ROCKET_PADS
         set_service(pr_entry(ui.pr_cur));
+#endif
         if (now - last_pot >= 20u) {           /* MASTER: an audio taper */
             int32_t v = fm1_adc_read(FM1_ADC_MASTER);
             last_pot = now;
