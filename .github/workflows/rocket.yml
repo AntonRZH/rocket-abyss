@@ -47,15 +47,25 @@ jobs:
           n=${{ github.run_number }}
           export ROCKET_VERSION="R1.$n" JIELI_DOCKER=0 JIELI_TOOLCHAIN=~/.jieli/toolchain AC79_SDK=~/fw-AC79_AIoT_SDK
           python3 tools/build.py
-          cp build/abyss.fwsc "build/rocket-abyss-1.$n.fwsc"
-          (cd build && sha256sum rocket-abyss*.fwsc > SHA256SUMS && cat SHA256SUMS)
+          cp build/abyss.fwsc "/tmp/rocket-abyss-1.$n.fwsc"
+          ROCKET_FLAGS=-DROCKET_PETRI python3 tools/build.py          # ROCKET PETRI: the cultures first
+          cp build/abyss.fwsc "build/rocket-petri-1.$n.fwsc"
+          cp "/tmp/rocket-abyss-1.$n.fwsc" build/
+          (cd build && sha256sum rocket-*.fwsc > SHA256SUMS && cat SHA256SUMS)
+
+      - name: Host tests (the cultures at their corners, every preset rendered)
+        run: |
+          python3 tools/gen_tables.py build/gen/abyss_tables.h
+          cc -O2 -DROCKET_PETRI -Ibuild/gen -Ifirmware/dsp host/cult_test.c -o build/cult_test -lm && build/cult_test | tail -3
+          cc -O2 -DROCKET_PETRI -Ibuild/gen -Ifirmware/dsp host/render.c -o build/render -lm && mkdir -p build/wav && build/render build/wav | tail -20
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: ROCKET ABYSS 1.${{ github.run_number }}
-          body: ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. Install with FM1 Pocket or fm1.efc.com.ua.
+          name: ROCKET ABYSS / PETRI 1.${{ github.run_number }}
+          body: ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. ROCKET PETRI — the same synth with living sound sources first, ten cultures (moss, spore, indigo, bloom, petal, physarum, phage, mycelium, diatom, lux) and CRISIS, two crossed, after FEETAUDIO's Petri idea. Install with FM1 Pocket or fm1.efc.com.ua.
           files: |
             build/rocket-abyss*.fwsc
+            build/rocket-petri*.fwsc
             build/SHA256SUMS
           make_latest: true
