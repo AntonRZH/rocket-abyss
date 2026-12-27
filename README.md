@@ -1,3 +1,18 @@
+# ROCKET ABYSS — хайтек-синт для лайв-сетів (форк ABYSS)
+
+**ROCKET ABYSS** — це [ABYSS](https://github.com/Tentacletunes/abyss) від Tentacle (GPL-3.0), перероблений під хайтек-псайтранс наживо:
+
+- **ARP** (кнопка ARP; **SEQ** вмикає/вимикає): UP, DOWN, UP DOWN, RANDOM, ORDER, CHORD; швидкість 1/4 … 1/32 з тріолями; 1–4 октави; GATE.
+- **PHRASE** (кнопка ARP вдруге; **REC**): тап — запис з наступного такту на 1/2/4/8 тактів, далі грає по колу; REC під час гри — дозапис (overdub); утримати REC 0,7 с — стерти. LATCH (арпеджіо тримається без клавіш), SWING.
+- **TEMPO** 80–220 BPM (за замовчуванням 190); MIDI clock має перевагу. CLOCK SYNC увімкнено: LFO і затримка йдуть у долях такту.
+- **Менше ефектів**: DRIVE → DELAY (одна стереозатримка) → REVERB; TEXTURE, DELAY 2, FX CHAIN, TAPE прибрано з меню.
+- **10 хайтек-звуків** першими: PSY ROLL BASS, ACID SQUELCH, FM ZAP, LASER LEAD, GURGLE, HOOVER, BUBBLE ARP, GLITCH SPLASH, SPACE PAD, PSY STAB; оригінальні звуки ABYSS — далі.
+- MIDI CC: 12 ARP MODE, 13 RATE, 14 OCTAVES, 15 GATE, 32 SWING, 33 LATCH.
+
+Збирається GitHub Actions (`.github/workflows/rocket.yml`), реліз — `rocket-abyss-1.N.fwsc`. Встановлення — FM1 Pocket або fm1.efc.com.ua.
+
+---
+
 <p align="center"><img src="docs/cover.jpg" width="420" alt="ABYSS, experimental noise synth for the M-VAVE FM-1"></p>
 
 <h3 align="center">Experimental noise synthesizer firmware for the M-VAVE FM-1</h3>
