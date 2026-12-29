@@ -101,8 +101,19 @@ static const scene_t PS_FACTORY[] = {
 #undef S
 #undef S0
 
-/* each factory scene's effects: DRIVE, ECHO (1/16 .. 3/8), FEEDBACK, ECHO MIX, ROOM MIX (64 as built), TONE (127 open) */
+/* each factory scene's effects: DRIVE, ECHO (1/16 .. 3/8), FEEDBACK, ECHO MIX, ROOM MIX (64 as built), TONE (127 open),
+ * LEVEL (64 as is: the scenes brought near one loudness, measured with a held three-note chord) */
 static const uint8_t PS_FACTORY_FX[PS_NFACTORY][8] = {
-    {0, 6, 40, 20, 64, 127},  {20, 3, 30, 15, 56, 127}, {10, 0, 50, 30, 70, 127}, {60, 1, 45, 25, 60, 127},
-    {0, 2, 70, 40, 72, 120},  {0, 7, 55, 35, 72, 127},  {30, 0, 35, 25, 50, 127}, {0, 4, 65, 40, 70, 127},
-    {0, 6, 50, 20, 90, 110},  {15, 7, 60, 30, 80, 100}, {0, 2, 50, 30, 66, 127},  {0, 5, 70, 45, 80, 115}};
+    {0, 6, 40, 20, 64, 127, 33},
+    {20, 3, 30, 15, 56, 127, 72},
+    {10, 0, 50, 30, 70, 127, 255},
+    {60, 1, 45, 25, 60, 127, 33},
+    {0, 2, 70, 40, 72, 120, 104},
+    {0, 7, 55, 35, 72, 127, 114},
+    {30, 0, 35, 25, 50, 127, 150},
+    {0, 4, 65, 40, 70, 127, 114},
+    {0, 6, 50, 20, 90, 110, 85},
+    {15, 7, 60, 30, 80, 100, 30},
+    {0, 2, 50, 30, 66, 127, 119},
+    {0, 5, 70, 45, 80, 115, 71}
+};

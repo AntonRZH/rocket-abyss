@@ -87,7 +87,7 @@ typedef struct {                          /* a scene: all a preset holds */
     slot_t slot[PS_SLOTS];
     uint8_t fx[8];                        /* FX_*: the effects after the voices */
 } scene_t;
-enum { FX_DRIVE, FX_ECHO, FX_FEED, FX_EMIX, FX_RMIX, FX_TONE, FX_RSV1, FX_RSV2 };
+enum { FX_DRIVE, FX_ECHO, FX_FEED, FX_EMIX, FX_RMIX, FX_TONE, FX_LEVEL, FX_RSV2 };   /* LEVEL: the scene's own trim, 64 = as is (0 too) */
 #define PS_ECHO 24000u                    /* the echo's line: 0.54 s a side */
 static int16_t ps_eL[PS_ECHO] PS_POOL, ps_eR[PS_ECHO] PS_POOL;
 
@@ -487,10 +487,19 @@ static void voice_on(uint32_t tr, int32_t note, uint32_t vel, uint32_t n_of)
         for (i = 0; i < PS_VOICES; i++) act += ps.v[i].on;
         if (act < ps.vmax) for (i = 0; i < PS_VOICES; i++) if (!ps.v[i].on) { w = &ps.v[i]; break; }
     }
-    if (!w) {                                                      /* the oldest, released first */
+    {   /* a hit or an arp keeps to a few voices of its own: its oldest is taken, not the pad's long notes */
+        uint32_t cap = in->role == ROLE_HIT ? 3u : in->role == ROLE_ARP ? 4u : PS_VOICES, mine = 0, best = 0xFFFFFFFFu;
+        for (i = 0; i < PS_VOICES; i++) if (ps.v[i].on && ps.v[i].track == tr) mine++;
+        if (mine >= cap) {
+            for (i = 0; i < PS_VOICES; i++) if (ps.v[i].on && ps.v[i].track == tr && ps.v[i].age < best) { best = ps.v[i].age; oldest = i; }
+            w = &ps.v[oldest];
+        }
+    }
+    if (!w) {   /* none free: a released one, the oldest; then a hit's or an arp's; a held pad or lead note the last */
         uint32_t best = 0xFFFFFFFFu;
         for (i = 0; i < PS_VOICES; i++) {
-            uint32_t a = ps.v[i].age + (ps.v[i].rel ? 0u : 0x80000000u);
+            uint32_t r = sc.t[ps.v[i].track].role;
+            uint32_t a = (ps.v[i].age & 0x3FFFFFFFu) + (ps.v[i].rel ? 0u : (r == ROLE_HIT || r == ROLE_ARP || ps.v[i].track == tr) ? 0x40000000u : 0x80000000u);
             if (a < best) { best = a; oldest = i; }
         }
         w = &ps.v[oldest];
@@ -1057,6 +1066,10 @@ static void dsp_render(int32_t *out, uint32_t n)      /* n == AB_BLOCK; out: L, 
     for (k = 0; k < PS_VOICES; k++) if (ps.v[k].on) { voice_render(&ps.v[k], L, R, n); nact++; }
     fx_render(L, R, n);
     room_render(L, R, n);
+    {
+        int32_t tr = sc.fx[FX_LEVEL] ? sc.fx[FX_LEVEL] : 64;
+        if (tr != 64) for (i = 0; i < n; i++) { L[i] = (int32_t)(((int64_t)L[i] * tr) >> 6); R[i] = (int32_t)(((int64_t)R[i] * tr) >> 6); }
+    }
     for (i = 0; i < n; i++) {
         int32_t l = L[i], r = R[i];
         ps.outg += (g_to - ps.outg) >> 7;
