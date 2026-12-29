@@ -23,7 +23,9 @@
 #endif
 #define FELUCCA_ID ABYSS_ID                   /* the identity the installer sees (== the package's) */
 #define FELUCCA_USB_MANUFACTURER "ABYSS"
-#ifdef ROCKET_PADS
+#ifdef ROCKET_PROSTIR
+#define FELUCCA_USB_PRODUCT "PROSTIR FM-1"
+#elif defined(ROCKET_PADS)
 #define FELUCCA_USB_PRODUCT "PADS FM-1"
 #elif defined(ROCKET_PETRI)
 #define FELUCCA_USB_PRODUCT "PETRI FM-1"
@@ -52,7 +54,12 @@
 #include "abyss_tables.h"
 #include "abyss_fonts.h"
 #define AB_POOL __attribute__((section(".pool")))   /* the delay lines: the big zeroed RAM */
-#ifdef ROCKET_PADS                             /* ROCKET PADS: the sampler instead of the synth */
+#ifdef ROCKET_PROSTIR                          /* ROCKET PROSTIR: sound objects in space instead of the synth */
+#define PS_POOL AB_POOL
+#include "../prostir/ps_dsp.c"
+#include "../prostir/ps_ui.c"
+#define ab ps
+#elif defined(ROCKET_PADS)                     /* ROCKET PADS: the sampler instead of the synth */
 #define PD_POOL AB_POOL
 #define PD_OUT(pkt) midi_out_event(pkt)       /* (to FM1 Pocket over USB) */
 #include "../pads/pads_dsp.c"
@@ -100,7 +107,7 @@ void fm1_alnk0_irq(void)
         uac_render_start();                    /* USB audio: is a computer reading? */
         for (b = 0; b < HALF_FRAMES; b += AB_BLOCK) {
             int32_t *q = o + 2u * b;
-#ifndef ROCKET_PADS
+#if !defined(ROCKET_PADS) && !defined(ROCKET_PROSTIR)
             sq_isr(AB_BLOCK);                  /* ROCKET: the arp's and the phrase's steps, on the samples */
 #endif
             dsp_render(q, AB_BLOCK);
@@ -222,7 +229,9 @@ static void audio_quiet(void)
 {
     uint32_t t0 = fm1_ms, h;
     ab.quiet = 1;
-#ifdef ROCKET_PADS
+#ifdef ROCKET_PROSTIR
+    while (ps.outg && fm1_ms - t0 < 60u)
+#elif defined(ROCKET_PADS)
     while (pd_st.outg && fm1_ms - t0 < 60u)
 #else
     while (st.outg && fm1_ms - t0 < 60u)
@@ -240,7 +249,9 @@ static void audio_silence(void)                /* (interrupts off) the DMA would
     for (i = 0; i < 2u * HALF_WORDS; i++)
         abuf[i] = 0;
 }
-#ifdef ROCKET_PADS
+#ifdef ROCKET_PROSTIR
+#include "../prostir/ps_store.c"
+#elif defined(ROCKET_PADS)
 #include "../pads/pads_store.c"
 #else
 #include "presets.c"
@@ -449,7 +460,7 @@ static void erase_screen(void)
     if (b == (1u << BT_SAVE)) {
         int rc = store_erase_all();
         gfx_text(MX, 100, &F_LABEL, rc ? "NOT ERASED" : "ERASED", rc ? C_DIM : C_ACC);
-#ifndef ROCKET_PADS
+#if !defined(ROCKET_PADS) && !defined(ROCKET_PROSTIR)
         if (!rc) {
             gfx_text(MX, 125, &F_LABEL, "BACK TO PRESET 1", C_INK);
             ui.pr_cur = 0;
@@ -515,7 +526,10 @@ static void app_main(void)
     boot_mark(1);
     dsp_init();
     ui_init();
-#ifdef ROCKET_PADS
+#ifdef ROCKET_PROSTIR
+    if (flash_ok)
+        prostir_boot();                        /* the USER scenes, the scene last played */
+#elif defined(ROCKET_PADS)
     if (flash_ok)
         pads_boot();                           /* the samples' table (the kit made at the first start), the pads */
 #else
@@ -621,7 +635,7 @@ static void app_main(void)
             blog_flush();                      /* the start's one flash write */
         }
         ui_poll();
-#ifndef ROCKET_PADS
+#if !defined(ROCKET_PADS) && !defined(ROCKET_PROSTIR)
         set_service(pr_entry(ui.pr_cur));
 #endif
         if (now - last_pot >= 20u) {           /* MASTER: an audio taper */
