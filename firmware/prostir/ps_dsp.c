@@ -95,7 +95,7 @@ static scene_t sc;
 
 /* ---------------------------------------------------------------- state --- */
 typedef struct {
-    uint8_t on, track, note, vel, rel, mono;
+    uint8_t on, track, note, vel, rel, mono, fast;   /* fast: let go quickly (the CPU needs the voice) */
     int32_t pitch, pitch_to;              /* 1/64 semitone; LEAD glides */
     uint32_t ph[3], ph2[3];               /* unison phases; FM modulator */
     int32_t env, fenv;                    /* Q16 0..65536 */
@@ -136,6 +136,7 @@ static struct {
     voice_t v[PS_VOICES];
     uint32_t age;
     uint32_t rnd;
+    uint8_t vmax, unimax; uint16_t gov_n;    /* what the CPU allows now: voices, unison copies (the governor) */
     /* the keys held (MIDI notes as played, before octave), for the roles */
     uint8_t held[16], nheld;
     uint8_t held_vel;
@@ -475,7 +476,11 @@ static void voice_on(uint32_t tr, int32_t note, uint32_t vel, uint32_t n_of)
                 if (w->rel) { w->rel = 0; w->stage = 0; }
                 return;
             }
-    for (i = 0; i < PS_VOICES; i++) if (!ps.v[i].on) { w = &ps.v[i]; break; }
+    {
+        uint32_t act = 0;
+        for (i = 0; i < PS_VOICES; i++) act += ps.v[i].on;
+        if (act < ps.vmax) for (i = 0; i < PS_VOICES; i++) if (!ps.v[i].on) { w = &ps.v[i]; break; }
+    }
     if (!w) {                                                      /* the oldest, released first */
         uint32_t best = 0xFFFFFFFFu;
         for (i = 0; i < PS_VOICES; i++) {
@@ -521,7 +526,7 @@ static void voice_off(uint32_t tr, int32_t note)
 static void voice_render(voice_t *w, int32_t *L, int32_t *R, uint32_t n)
 {
     const inst_t *in = &sc.t[w->track];
-    uint32_t i, u, nu = ps_clamp(in->unison, 1, 3);
+    uint32_t i, u, nu = ps_clamp(in->unison, 1, ps.unimax);
     int16_t *dl = ps_dl[w - ps.v];
     int32_t pm = mod_of(w->track, MD_PITCH) + mod_voice(w, MD_PITCH);
     int32_t pitch;
@@ -565,7 +570,7 @@ static void voice_render(voice_t *w, int32_t *L, int32_t *R, uint32_t n)
         case 0: w->env += atk >> 6; if (w->env >= 65536) { w->env = 65536; w->stage = 1; } break;
         case 1: w->env -= ((w->env - sus * 2) * dec) >> 22; if (w->env <= sus * 2 + 64) w->stage = 2; break;
         case 2: break;
-        default: w->env -= (w->env * rel >> 22) + 1; if (w->env <= 0) { w->env = 0; w->on = 0; } break;
+        default: w->env -= (w->env * (w->fast ? 400000 : rel) >> 22) + 1; if (w->env <= 0) { w->env = 0; w->on = 0; } break;
         }
         if (in->role == ROLE_HIT && w->stage == 2) w->stage = 3;    /* a hit has no sustain */
         if (w->rel && w->stage < 3) w->stage = 3;
@@ -704,6 +709,8 @@ static void room_render(int32_t *L, int32_t *R, uint32_t n)
         ps.rv_in[i] = 0;
     }
 }
+
+static volatile uint32_t audio_cpu_q8;   /* (abyss.c's: the audio interrupt's CPU share, % Q8; 0 on the computer) */
 
 /* ---------------------------------------------------------------- the effects: drive and a ping-pong echo --- */
 static const uint16_t ECHO_Q[8] = {24, 32, 36, 48, 64, 72, 96, 144};   /* in ticks: 1/16, 1/8T, 3/32, 1/8, 1/4T, 3/16, 1/4, 3/8 */
@@ -1022,6 +1029,25 @@ static void dsp_render(int32_t *out, uint32_t n)      /* n == AB_BLOCK; out: L, 
     lfo_block(n);
     mod_block();
     clock_block(n);
+    /* the governor: the audio interrupt's share of the CPU (abyss.c measures it) sets how many voices may sound;
+     * too many: the oldest let go quickly. On an FM-1 at 240 MHz it rarely acts; in a slower emulator it keeps the sound whole */
+    if (++ps.gov_n >= 64u) {
+        uint32_t load = audio_cpu_q8 >> 8, act = 0;
+        ps.gov_n = 0;
+        if (load > 80u && ps.vmax > 3u) ps.vmax--;
+        else if (load < 58u && ps.vmax < PS_VOICES) ps.vmax++;
+        ps.unimax = load > 88u ? 1u : load > 72u ? 2u : 3u;
+        for (k = 0; k < PS_VOICES; k++) act += ps.v[k].on && !ps.v[k].fast;
+        while (act > ps.vmax) {
+            uint32_t best = 0xFFFFFFFFu, at = PS_VOICES;
+            for (k = 0; k < PS_VOICES; k++) if (ps.v[k].on && !ps.v[k].fast) {
+                uint32_t a = ps.v[k].age + (ps.v[k].rel ? 0u : 0x80000000u);
+                if (a < best) { best = a; at = k; }
+            }
+            if (at == PS_VOICES) break;
+            ps.v[at].fast = 1; ps.v[at].rel = 1; act--;
+        }
+    }
     for (k = 0; k < PS_VOICES; k++) if (ps.v[k].on) { voice_render(&ps.v[k], L, R, n); nact++; }
     fx_render(L, R, n);
     room_render(L, R, n);
@@ -1051,6 +1077,7 @@ static void ps_reset_voices(void)
 }
 static void dsp_init(void)
 {
+    ps.vmax = PS_VOICES; ps.unimax = 3;
     ps.rnd = 0xC0FFEEu;
     ps.outg = 32768;
     ps.master = 26000;
