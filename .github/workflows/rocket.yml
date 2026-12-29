@@ -51,7 +51,10 @@ jobs:
           ROCKET_FLAGS=-DROCKET_PETRI python3 tools/build.py          # ROCKET PETRI: the cultures first
           cp build/abyss.fwsc "/tmp/rocket-petri-1.$n.fwsc"
           ROCKET_FLAGS=-DROCKET_PADS python3 tools/build.py           # ROCKET PADS: the sampler
-          cp build/abyss.fwsc "build/rocket-pads-1.$n.fwsc"
+          cp build/abyss.fwsc "/tmp/rocket-pads-1.$n.fwsc"
+          ROCKET_FLAGS=-DROCKET_PROSTIR python3 tools/build.py        # ROCKET PROSTIR: sound objects in space
+          cp build/abyss.fwsc "build/rocket-prostir-1.$n.fwsc"
+          cp "/tmp/rocket-pads-1.$n.fwsc" build/
           cp "/tmp/rocket-petri-1.$n.fwsc" build/
           cp "/tmp/rocket-abyss-1.$n.fwsc" build/
           (cd build && sha256sum rocket-*.fwsc > SHA256SUMS && cat SHA256SUMS)
@@ -62,16 +65,18 @@ jobs:
           cc -O2 -DROCKET_PETRI -Ibuild/gen -Ifirmware/dsp host/cult_test.c -o build/cult_test -lm && build/cult_test | tail -3
           cc -O2 -DROCKET_PETRI -Ibuild/gen -Ifirmware/dsp host/render.c -o build/render -lm && mkdir -p build/wav && build/render build/wav | tail -20
           cc -O2 -Ibuild/gen host/pads_test.c -o build/pads_test -lm && mkdir -p build/pads && build/pads_test build/pads
+          cc -O2 -Ibuild/gen -Ifirmware/dsp host/ps_test.c -o build/ps_test -lm && mkdir -p build/ps && build/ps_test build/ps
 
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: ROCKET ABYSS / PETRI / PADS 1.${{ github.run_number }}
+          name: ROCKET ABYSS / PETRI / PADS / PROSTIR 1.${{ github.run_number }}
           body: >-
-            ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. ROCKET PETRI — the same synth with living sound sources first, ten cultures (moss, spore, indigo, bloom, petal, physarum, phage, mycelium, diatom, lux) and CRISIS, two crossed, after FEETAUDIO's Petri idea. ROCKET PADS — a pocket sampler with 64 pads in 4 banks, 16 patterns, 16 mix effects, keys in 9 scales, resampling; its sounds come from FM1 Pocket's PADS tab. Install with FM1 Pocket or fm1.efc.com.ua.
+            ROCKET ABYSS (ABYSS by Tentacle, GPL-3.0) made a hi-tech synth for live sets — arpeggiator, phrase recorder, tempo, fewer effects, hi-tech sounds. ROCKET PETRI — the same synth with living sound sources first, ten cultures (moss, spore, indigo, bloom, petal, physarum, phage, mycelium, diatom, lux) and CRISIS, two crossed, after FEETAUDIO's Petri idea. ROCKET PADS — a pocket sampler with 64 pads in 4 banks, 16 patterns, 16 mix effects, keys in 9 scales, resampling; its sounds come from FM1 Pocket's PADS tab. ROCKET PROSTIR — sound objects in space: every note an object passing by, circling, coming from afar, scattering, with its Doppler and its distance, in a room; three tracks (pad, arp, lead, hit), modes PLAY / REC / DIALOG, three LFOs and four macro knobs, all in the scale. Install with FM1 Pocket or fm1.efc.com.ua.
           files: |
             build/rocket-abyss*.fwsc
             build/rocket-petri*.fwsc
             build/rocket-pads*.fwsc
+            build/rocket-prostir*.fwsc
             build/SHA256SUMS
           make_latest: true
