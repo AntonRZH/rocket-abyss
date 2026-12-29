@@ -407,7 +407,13 @@ static void path_step(voice_t *w, const inst_t *in, uint32_t n)   /* the object 
             w->x += (ps_sin(p << 6) * in->chaos) >> 9;
             w->z += (ps_sin(p << 5) * in->chaos) >> 10;
         }
-        if (in->path == PATH_PASS && w->t > w->dur && !w->rel) w->rel = 1;   /* gone past: let it fade */
+        if (in->path == PATH_PASS && w->t > w->dur && !w->rel) {
+            if (in->role == ROLE_PAD || in->role == ROLE_LEAD) {      /* held: it turns and passes back, a little nearer or farther */
+                int32_t t2 = w->ax; w->ax = w->bx; w->bx = t2;
+                t2 = w->ay; w->ay = w->by; w->by = t2 + (int32_t)(ps_rand(&ps.rnd) % 600u) - 300;
+                w->t = 0;
+            } else w->rel = 1;                                          /* gone past: let it fade */
+        }
         break; }
     case PATH_ORBIT: {
         int32_t r = w->bx + (mod_of(w->track, MD_DIST) >> 5), cy;
