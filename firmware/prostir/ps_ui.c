@@ -279,6 +279,21 @@ static void button(uint32_t b)
     }
 }
 
+/* FM1 Pocket's MIXER, on MIDI channel 16 (as the other ROCKET firmwares): 20..22 the tracks' levels, 23 the echo's mix,
+ * 24 the room's; 30..32 the tracks' mutes (64 and up); 40..42 their sends into the room; 61 the tempo, 60 + v BPM
+ * (62: 128 + v) */
+static int pocket_mix(uint32_t cc, uint32_t v)
+{
+    if (cc >= 20u && cc < 23u) sc.t[cc - 20u].level = (uint8_t)v;
+    else if (cc == 23u) sc.fx[FX_EMIX] = (uint8_t)v;
+    else if (cc == 24u) sc.fx[FX_RMIX] = (uint8_t)v;
+    else if (cc >= 30u && cc < 33u) { if (v >= 64u) ps.mute |= (uint8_t)(1u << (cc - 30u)); else ps.mute &= (uint8_t)~(1u << (cc - 30u)); }
+    else if (cc >= 40u && cc < 43u) sc.t[cc - 40u].room = (uint8_t)v;
+    else if (cc == 61u || cc == 62u) sc.bpm = (uint8_t)((cc == 61u ? 60u : 128u) + v > 200u ? 200u : (cc == 61u ? 60u : 128u) + v);
+    else return 0;
+    ui.full = 1;
+    return 1;
+}
 static void midi_poll(void)
 {
     if (midi_in_overflow) { mi_r = mi_w; midi_in_overflow = 0; kq_reset = 1; return; }
@@ -288,6 +303,7 @@ static void midi_poll(void)
         mi_r++;
         if (s == 0xFAu) { ps.playing = 1; ps.tick_q16 = 0; ps.tick = 0; continue; }
         if (s == 0xFCu) { ps.playing = 0; continue; }
+        if (s == 0xBFu && pocket_mix(d1, d2)) continue;            /* (channel 16: FM1 Pocket's MIXER) */
         if (st == 0x90u && d2) ps_key_q(ps_snap((int32_t)d1), d2, 1);
         else if (st == 0x80u || st == 0x90u) ps_key_q(ps_snap((int32_t)d1), 0, 0);
         else if (st == 0xB0u && d1 >= 20u && d1 < 24u) { sc.macro[d1 - 20u] = (uint8_t)d2; }   /* CC 20..23: the four knobs */
