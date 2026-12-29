@@ -67,6 +67,11 @@ jobs:
           cc -O2 -Ibuild/gen host/pads_test.c -o build/pads_test -lm && mkdir -p build/pads && build/pads_test build/pads
           cc -O2 -Ibuild/gen -Ifirmware/dsp host/ps_test.c -o build/ps_test -lm && mkdir -p build/ps && build/ps_test build/ps
 
+      - name: The firmwares on the fw branch too (a plain git read reaches them, for tests outside GitHub)
+        run: |
+          mkdir /tmp/fw && cp build/*.fwsc /tmp/fw/ && cd /tmp/fw
+          git init -q -b fw && git add . && git -c user.name=rocket-ci -c user.email=rocket-ci@users.noreply.github.com commit -qm "build ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" fw
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
